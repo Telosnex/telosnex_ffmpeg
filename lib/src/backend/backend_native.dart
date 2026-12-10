@@ -4,23 +4,23 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
-import '../../image_ffmpeg_bindings_generated.dart' as native;
+import '../../telosnex_ffmpeg_bindings_generated.dart' as native;
 import '../models.dart';
 import 'backend.dart';
 
 Uint8List snapshotBytes(Uint8List bytes) => bytes;
 
 Future<FfmpegBackend> loadBackend() async {
-  final abiVersion = native.image_ffmpeg_abi_version();
-  if (abiVersion != native.IMAGE_FFMPEG_ABI_VERSION) {
+  final abiVersion = native.telosnex_ffmpeg_abi_version();
+  if (abiVersion != native.TELOSNEX_FFMPEG_ABI_VERSION) {
     throw StateError(
-      'image_ffmpeg ABI mismatch: Dart expects '
-      '${native.IMAGE_FFMPEG_ABI_VERSION}, native asset provides $abiVersion',
+      'telosnex_ffmpeg ABI mismatch: Dart expects '
+      '${native.TELOSNEX_FFMPEG_ABI_VERSION}, native asset provides $abiVersion',
     );
   }
 
   final buildInfo = native
-      .image_ffmpeg_build_info()
+      .telosnex_ffmpeg_build_info()
       .cast<Utf8>()
       .toDartString();
   return _NativeBackend(
@@ -28,7 +28,7 @@ Future<FfmpegBackend> loadBackend() async {
       runtime: FfmpegRuntime.native,
       abiVersion: abiVersion,
       buildInfo: buildInfo,
-      canDecodeImage: native.image_ffmpeg_has_ffmpeg() != 0,
+      canDecodeImage: native.telosnex_ffmpeg_has_ffmpeg() != 0,
     ),
   );
 }
@@ -131,11 +131,11 @@ Uint8List _encodeOnHelperIsolate(
   int backgroundColor = 0xffffffff,
 }) {
   final input = calloc<Uint8>(image.bytes.length);
-  final output = calloc<native.image_ffmpeg_buffer>();
+  final output = calloc<native.telosnex_ffmpeg_buffer>();
   try {
     input.asTypedList(image.bytes.length).setAll(0, image.bytes);
     final status = switch (format) {
-      _EncodedFormat.jpeg => native.image_ffmpeg_encode_jpeg_rgba(
+      _EncodedFormat.jpeg => native.telosnex_ffmpeg_encode_jpeg_rgba(
         input,
         image.bytes.length,
         image.width,
@@ -146,7 +146,7 @@ Uint8List _encodeOnHelperIsolate(
         backgroundColor,
         output,
       ),
-      _EncodedFormat.png => native.image_ffmpeg_encode_png_rgba(
+      _EncodedFormat.png => native.telosnex_ffmpeg_encode_png_rgba(
         input,
         image.bytes.length,
         image.width,
@@ -158,14 +158,14 @@ Uint8List _encodeOnHelperIsolate(
     };
     if (status != 0) {
       final message = native
-          .image_ffmpeg_error_message(status)
+          .telosnex_ffmpeg_error_message(status)
           .cast<Utf8>()
           .toDartString();
       throw FfmpegException(status, message);
     }
     return Uint8List.fromList(output.ref.data.asTypedList(output.ref.length));
   } finally {
-    native.image_ffmpeg_buffer_release(output);
+    native.telosnex_ffmpeg_buffer_release(output);
     calloc.free(output);
     calloc.free(input);
   }
@@ -179,10 +179,10 @@ RgbaImage _scaleOnHelperIsolate(
   ScaleFilter filter,
 ) {
   final input = calloc<Uint8>(image.bytes.length);
-  final output = calloc<native.image_ffmpeg_image>();
+  final output = calloc<native.telosnex_ffmpeg_image>();
   try {
     input.asTypedList(image.bytes.length).setAll(0, image.bytes);
-    final status = native.image_ffmpeg_scale_rgba(
+    final status = native.telosnex_ffmpeg_scale_rgba(
       input,
       image.bytes.length,
       image.width,
@@ -200,7 +200,7 @@ RgbaImage _scaleOnHelperIsolate(
     _throwForStatus(status);
     return _copyRgbaImage(output.ref);
   } finally {
-    native.image_ffmpeg_image_release(output);
+    native.telosnex_ffmpeg_image_release(output);
     calloc.free(output);
     calloc.free(input);
   }
@@ -208,10 +208,10 @@ RgbaImage _scaleOnHelperIsolate(
 
 ImageInfo _probeImageOnHelperIsolate(Uint8List encoded) {
   final input = calloc<Uint8>(encoded.length);
-  final output = calloc<native.image_ffmpeg_image_info>();
+  final output = calloc<native.telosnex_ffmpeg_image_info>();
   try {
     input.asTypedList(encoded.length).setAll(0, encoded);
-    final status = native.image_ffmpeg_probe_image(
+    final status = native.telosnex_ffmpeg_probe_image(
       input,
       encoded.length,
       output,
@@ -249,8 +249,8 @@ EncodedImage _transcodeOnHelperIsolate(
   bool passthroughIfUnchanged,
 ) {
   final input = calloc<Uint8>(encoded.length);
-  final options = calloc<native.image_ffmpeg_transcode_options>();
-  final output = calloc<native.image_ffmpeg_encoded_image>();
+  final options = calloc<native.telosnex_ffmpeg_transcode_options>();
+  final output = calloc<native.telosnex_ffmpeg_encoded_image>();
   try {
     input.asTypedList(encoded.length).setAll(0, encoded);
     final settings = options.ref;
@@ -282,7 +282,7 @@ EncodedImage _transcodeOnHelperIsolate(
       case PngImageOutput():
         settings.png_compression_level = outputSettings.compressionLevel;
     }
-    final status = native.image_ffmpeg_transcode_image(
+    final status = native.telosnex_ffmpeg_transcode_image(
       input,
       encoded.length,
       options,
@@ -297,7 +297,7 @@ EncodedImage _transcodeOnHelperIsolate(
       format: ImageFormat.fromWireValue(result.format),
     );
   } finally {
-    native.image_ffmpeg_encoded_image_release(output);
+    native.telosnex_ffmpeg_encoded_image_release(output);
     calloc.free(output);
     calloc.free(options);
     calloc.free(input);
@@ -307,7 +307,7 @@ EncodedImage _transcodeOnHelperIsolate(
 void _throwForStatus(int status) {
   if (status == 0) return;
   final message = native
-      .image_ffmpeg_error_message(status)
+      .telosnex_ffmpeg_error_message(status)
       .cast<Utf8>()
       .toDartString();
   throw FfmpegException(status, message);
@@ -319,10 +319,10 @@ RgbaImage _decodeImageOnHelperIsolate(
   int maxHeight,
 ) {
   final input = calloc<Uint8>(encoded.length);
-  final output = calloc<native.image_ffmpeg_image>();
+  final output = calloc<native.telosnex_ffmpeg_image>();
   try {
     input.asTypedList(encoded.length).setAll(0, encoded);
-    final status = native.image_ffmpeg_decode_image_rgba(
+    final status = native.telosnex_ffmpeg_decode_image_rgba(
       input,
       encoded.length,
       maxWidth,
@@ -331,7 +331,7 @@ RgbaImage _decodeImageOnHelperIsolate(
     );
     if (status != 0) {
       final message = native
-          .image_ffmpeg_error_message(status)
+          .telosnex_ffmpeg_error_message(status)
           .cast<Utf8>()
           .toDartString();
       throw FfmpegException(status, message);
@@ -339,7 +339,7 @@ RgbaImage _decodeImageOnHelperIsolate(
 
     return _copyRgbaImage(output.ref);
   } finally {
-    native.image_ffmpeg_image_release(output);
+    native.telosnex_ffmpeg_image_release(output);
     calloc.free(output);
     calloc.free(input);
   }
@@ -351,10 +351,10 @@ RgbaImage _decodeImageBoxAverageOnHelperIsolate(
   BoxAverageAlphaMode alphaMode,
 ) {
   final input = calloc<Uint8>(encoded.length);
-  final output = calloc<native.image_ffmpeg_image>();
+  final output = calloc<native.telosnex_ffmpeg_image>();
   try {
     input.asTypedList(encoded.length).setAll(0, encoded);
-    final status = native.image_ffmpeg_decode_image_rgba_box_average(
+    final status = native.telosnex_ffmpeg_decode_image_rgba_box_average(
       input,
       encoded.length,
       maxDimension,
@@ -364,17 +364,17 @@ RgbaImage _decodeImageBoxAverageOnHelperIsolate(
     _throwForStatus(status);
     return _copyRgbaImage(output.ref);
   } finally {
-    native.image_ffmpeg_image_release(output);
+    native.telosnex_ffmpeg_image_release(output);
     calloc.free(output);
     calloc.free(input);
   }
 }
 
-RgbaImage _copyRgbaImage(native.image_ffmpeg_image image) {
+RgbaImage _copyRgbaImage(native.telosnex_ffmpeg_image image) {
   if (image.pixel_format !=
       native
-          .image_ffmpeg_pixel_format
-          .IMAGE_FFMPEG_PIXEL_FORMAT_RGBA8888
+          .telosnex_ffmpeg_pixel_format
+          .TELOSNEX_FFMPEG_PIXEL_FORMAT_RGBA8888
           .value) {
     throw FfmpegException(
       -5,

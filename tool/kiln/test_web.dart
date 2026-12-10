@@ -14,10 +14,10 @@ Future<void> main() async {
   final tests = [
     for (final file in Directory('${root}test').listSync())
       if (file.uri.pathSegments.last case final name
-          when name.startsWith('image_ffmpeg_web_') &&
+          when name.startsWith('telosnex_ffmpeg_web_') &&
               name.endsWith('_test.dart'))
         'test/$name',
-    'test/image_ffmpeg_synthetic_operation_test.dart',
+    'test/telosnex_ffmpeg_synthetic_operation_test.dart',
   ]..sort();
   for (final compiler in ['dart2js', 'dart2wasm']) {
     final args = [

@@ -5,10 +5,10 @@
 // 'flutter create' template.
 
 // The application's name. By default this is also the title of the Flutter window.
-PRODUCT_NAME = image_ffmpeg_example
+PRODUCT_NAME = telosnex_ffmpeg_example
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.telosnex.imageFfmpeg
+PRODUCT_BUNDLE_IDENTIFIER = com.telosnex.telosnexFfmpeg
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 com.telosnex. All rights reserved.

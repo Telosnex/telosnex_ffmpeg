@@ -1,4 +1,4 @@
-package com.telosnex.image_ffmpeg
+package com.telosnex.telosnex_ffmpeg
 
 import io.flutter.embedding.android.FlutterActivity
 

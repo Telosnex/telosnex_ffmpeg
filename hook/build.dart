@@ -1,4 +1,4 @@
-/// Bundles the image_ffmpeg shim library as a Dart code asset.
+/// Bundles the telosnex_ffmpeg shim library as a Dart code asset.
 ///
 /// With package:kiln (kiln ADR 001), the hook downloads
 /// the library from the GitHub release in native_artifacts/prebuilt.json when
@@ -20,7 +20,7 @@ import 'package:crypto/crypto.dart';
 import 'package:hooks/hooks.dart';
 import 'package:kiln/kiln.dart';
 
-const _assetName = 'image_ffmpeg_bindings_generated.dart';
+const _assetName = 'telosnex_ffmpeg_bindings_generated.dart';
 
 /// The NDK of the release builds. A source build uses it if it is installed.
 const _androidNdkVersion = '28.2.13676358';
@@ -51,7 +51,7 @@ void main(List<String> args) async {
     final target = TargetName.of(input.config.code);
     if (!_targets.contains(target.name)) {
       throw UnsupportedError(
-        'image_ffmpeg has no native library for $target. Supported targets: '
+        'telosnex_ffmpeg has no native library for $target. Supported targets: '
         '${_targets.join(', ')}.',
       );
     }
@@ -64,7 +64,7 @@ void main(List<String> args) async {
   });
 }
 
-void _log(String message) => stderr.writeln('[image_ffmpeg] $message');
+void _log(String message) => stderr.writeln('[telosnex_ffmpeg] $message');
 
 Future<void> _buildFromSource(
   BuildInput input,
@@ -73,7 +73,7 @@ Future<void> _buildFromSource(
   SourceBuild source,
 ) async {
   final hostProblem = _hostProblem(target);
-  if (hostProblem != null) throw UnsupportedError('image_ffmpeg: $hostProblem');
+  if (hostProblem != null) throw UnsupportedError('telosnex_ffmpeg: $hostProblem');
 
   final code = input.config.code;
   final packageRoot = input.packageRoot;
@@ -82,16 +82,16 @@ Future<void> _buildFromSource(
   // sources.json, fetched once into the kiln cache, or placed
   // there by a packager for a build without network.
   final environment = {
-    'IMAGE_FFMPEG_FFMPEG_SOURCE': (await source.pinnedSource('ffmpeg')).path,
-    'IMAGE_FFMPEG_AOM_SOURCE': (await source.pinnedSource('aom')).path,
-    'IMAGE_FFMPEG_ZLIB_SOURCE': (await source.pinnedSource('zlib')).path,
-    'IMAGE_FFMPEG_BUILD_JOBS': '${Platform.numberOfProcessors}',
+    'TELOSNEX_FFMPEG_FFMPEG_SOURCE': (await source.pinnedSource('ffmpeg')).path,
+    'TELOSNEX_FFMPEG_AOM_SOURCE': (await source.pinnedSource('aom')).path,
+    'TELOSNEX_FFMPEG_ZLIB_SOURCE': (await source.pinnedSource('zlib')).path,
+    'TELOSNEX_FFMPEG_BUILD_JOBS': '${Platform.numberOfProcessors}',
     if (target.os == OS.macOS)
-      'IMAGE_FFMPEG_MACOS_VERSION': _appleVersion(code.macOS.deploymentVersion),
+      'TELOSNEX_FFMPEG_MACOS_VERSION': _appleVersion(code.macOS.deploymentVersion),
     if (target.os == OS.iOS)
-      'IMAGE_FFMPEG_IOS_VERSION': _appleVersion(code.iOS.deploymentVersion),
+      'TELOSNEX_FFMPEG_IOS_VERSION': _appleVersion(code.iOS.deploymentVersion),
     if (target.os == OS.android) ...{
-      'IMAGE_FFMPEG_ANDROID_API': '${code.android.targetNdkApi}',
+      'TELOSNEX_FFMPEG_ANDROID_API': '${code.android.targetNdkApi}',
       'ANDROID_NDK_HOME': _androidNdk(),
     },
   };
@@ -123,7 +123,7 @@ Future<void> _buildFromSource(
       .substring(0, 16);
   final buildRoot = shared.resolve('build/${target.name}-$buildKey/');
   final library = File.fromUri(
-    input.outputDirectory.resolve(target.os.dylibFileName('image_ffmpeg')),
+    input.outputDirectory.resolve(target.os.dylibFileName('telosnex_ffmpeg')),
   );
   await Directory.fromUri(input.outputDirectory).create(recursive: true);
 
@@ -135,8 +135,8 @@ Future<void> _buildFromSource(
       ['tool/build_native_artifact.sh', target.name],
       {
         ...environment,
-        'IMAGE_FFMPEG_BUILD_ROOT': buildRoot.toFilePath(),
-        'IMAGE_FFMPEG_OUTPUT': library.path,
+        'TELOSNEX_FFMPEG_BUILD_ROOT': buildRoot.toFilePath(),
+        'TELOSNEX_FFMPEG_OUTPUT': library.path,
       },
     ),
   );
@@ -219,7 +219,7 @@ String _androidNdk() {
     }
   }
   throw StateError(
-    'image_ffmpeg: no Android NDK found. Install NDK $_androidNdkVersion with '
+    'telosnex_ffmpeg: no Android NDK found. Install NDK $_androidNdkVersion with '
     'the Android SDK manager, or set ANDROID_NDK_HOME.',
   );
 }
@@ -255,7 +255,7 @@ Future<void> _run(
   final exitCode = await process.exitCode;
   if (exitCode != 0) {
     throw StateError(
-      'image_ffmpeg: ${bashArguments.join(' ')} failed with exit code '
+      'telosnex_ffmpeg: ${bashArguments.join(' ')} failed with exit code '
       '$exitCode.',
     );
   }

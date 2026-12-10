@@ -13,7 +13,7 @@ import 'models.dart';
 /// isolate; browser decoding runs in a Web Worker. Keeping that distinction
 /// below this class avoids platform-specific call sites. Initialization is
 /// lazy and shared; callers do not acquire or dispose a codec handle.
-abstract final class ImageFfmpeg {
+abstract final class TelosnexFfmpeg {
   static Future<FfmpegBackend>? _backend;
 
   static Future<FfmpegBackend> _getBackend() => _backend ??= _loadBackend();

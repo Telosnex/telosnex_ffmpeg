@@ -1,4 +1,4 @@
-#include "image_ffmpeg.h"
+#include "telosnex_ffmpeg.h"
 
 #include <errno.h>
 #include <limits.h>
@@ -8,12 +8,12 @@
 #if (defined(__unix__) || defined(__APPLE__)) && !defined(__EMSCRIPTEN__)
 #include <sys/mman.h>
 #include <unistd.h>
-#define IMAGE_FFMPEG_HAS_DISCARDABLE_MAPPING 1
+#define TELOSNEX_FFMPEG_HAS_DISCARDABLE_MAPPING 1
 #else
-#define IMAGE_FFMPEG_HAS_DISCARDABLE_MAPPING 0
+#define TELOSNEX_FFMPEG_HAS_DISCARDABLE_MAPPING 0
 #endif
 
-#if defined(IMAGE_FFMPEG_WITH_FFMPEG)
+#if defined(TELOSNEX_FFMPEG_WITH_FFMPEG)
 #include <libavcodec/avcodec.h>
 #include <libavcodec/version.h>
 #include <libavformat/avformat.h>
@@ -30,51 +30,51 @@
 // SWS_ACCURATE_RND, a same-size conversion takes FFmpeg's unscaled
 // YUV-to-RGB fast path, which converts pixel pairs and does not write the
 // last column of an odd-width frame with subsampled chroma.
-#define IMAGE_FFMPEG_YUV_TO_RGBA_FLAGS (SWS_AREA | SWS_ACCURATE_RND)
+#define TELOSNEX_FFMPEG_YUV_TO_RGBA_FLAGS (SWS_AREA | SWS_ACCURATE_RND)
 #endif
 
 // This is a portable ABI boundary, not an exposure of FFmpeg's ABI. All AV*
 // types, probing, allocation, and ownership stay inside this translation unit.
 
-IMAGE_FFMPEG_EXPORT uint32_t image_ffmpeg_abi_version(void) {
-  return IMAGE_FFMPEG_ABI_VERSION;
+TELOSNEX_FFMPEG_EXPORT uint32_t telosnex_ffmpeg_abi_version(void) {
+  return TELOSNEX_FFMPEG_ABI_VERSION;
 }
 
-IMAGE_FFMPEG_EXPORT const char *image_ffmpeg_build_info(void) {
-#if defined(IMAGE_FFMPEG_WITH_FFMPEG)
-  return "image_ffmpeg ABI 5; " LIBAVCODEC_IDENT;
+TELOSNEX_FFMPEG_EXPORT const char *telosnex_ffmpeg_build_info(void) {
+#if defined(TELOSNEX_FFMPEG_WITH_FFMPEG)
+  return "telosnex_ffmpeg ABI 5; " LIBAVCODEC_IDENT;
 #else
-  return "image_ffmpeg ABI 5; scaffold (FFmpeg not linked)";
+  return "telosnex_ffmpeg ABI 5; scaffold (FFmpeg not linked)";
 #endif
 }
 
-IMAGE_FFMPEG_EXPORT int32_t image_ffmpeg_has_ffmpeg(void) {
-#if defined(IMAGE_FFMPEG_WITH_FFMPEG)
+TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_has_ffmpeg(void) {
+#if defined(TELOSNEX_FFMPEG_WITH_FFMPEG)
   return 1;
 #else
   return 0;
 #endif
 }
 
-#if defined(IMAGE_FFMPEG_WITH_FFMPEG)
+#if defined(TELOSNEX_FFMPEG_WITH_FFMPEG)
 
-static void image_ffmpeg_prepare_ffmpeg(void) {
+static void telosnex_ffmpeg_prepare_ffmpeg(void) {
   // A library must not write decoder diagnostics to its host application's
   // stderr. Status codes remain the public error channel; sanitizer/fuzz
   // harnesses also stay readable when deliberately feeding malformed bytes.
   av_log_set_level(AV_LOG_QUIET);
 }
 
-typedef struct image_ffmpeg_memory_input {
+typedef struct telosnex_ffmpeg_memory_input {
   const uint8_t *data;
   size_t length;
   size_t position;
-} image_ffmpeg_memory_input;
+} telosnex_ffmpeg_memory_input;
 
 // libswscale still accepts the legacy full-range YUVJ formats, but logs a
 // warning and internally rewrites them to their range-neutral equivalents.
 // Normalize before creating the context, then set the source range explicitly.
-static enum AVPixelFormat image_ffmpeg_normalize_source_format(
+static enum AVPixelFormat telosnex_ffmpeg_normalize_source_format(
     enum AVPixelFormat format, int *source_full_range) {
   switch (format) {
     case AV_PIX_FMT_YUVJ420P:
@@ -97,7 +97,7 @@ static enum AVPixelFormat image_ffmpeg_normalize_source_format(
   }
 }
 
-static int image_ffmpeg_set_source_full_range(struct SwsContext *context) {
+static int telosnex_ffmpeg_set_source_full_range(struct SwsContext *context) {
   int *inverse_table;
   int *table;
   int source_range;
@@ -115,9 +115,9 @@ static int image_ffmpeg_set_source_full_range(struct SwsContext *context) {
                                   saturation);
 }
 
-static int image_ffmpeg_read_memory(void *opaque, uint8_t *buffer,
+static int telosnex_ffmpeg_read_memory(void *opaque, uint8_t *buffer,
                                    int buffer_size) {
-  image_ffmpeg_memory_input *input = (image_ffmpeg_memory_input *)opaque;
+  telosnex_ffmpeg_memory_input *input = (telosnex_ffmpeg_memory_input *)opaque;
   if (input->position >= input->length) return AVERROR_EOF;
 
   size_t remaining = input->length - input->position;
@@ -128,9 +128,9 @@ static int image_ffmpeg_read_memory(void *opaque, uint8_t *buffer,
   return (int)count;
 }
 
-static int64_t image_ffmpeg_seek_memory(void *opaque, int64_t offset,
+static int64_t telosnex_ffmpeg_seek_memory(void *opaque, int64_t offset,
                                        int whence) {
-  image_ffmpeg_memory_input *input = (image_ffmpeg_memory_input *)opaque;
+  telosnex_ffmpeg_memory_input *input = (telosnex_ffmpeg_memory_input *)opaque;
   if ((whence & AVSEEK_SIZE) != 0) return (int64_t)input->length;
 
   int64_t base;
@@ -157,79 +157,79 @@ static int64_t image_ffmpeg_seek_memory(void *opaque, int64_t offset,
   return position;
 }
 
-static uint16_t image_ffmpeg_read_le16(const uint8_t *data) {
+static uint16_t telosnex_ffmpeg_read_le16(const uint8_t *data) {
   return (uint16_t)(data[0] | ((uint16_t)data[1] << 8));
 }
 
-static uint32_t image_ffmpeg_read_le32(const uint8_t *data) {
+static uint32_t telosnex_ffmpeg_read_le32(const uint8_t *data) {
   return (uint32_t)data[0] | ((uint32_t)data[1] << 8) |
          ((uint32_t)data[2] << 16) | ((uint32_t)data[3] << 24);
 }
 
-static uint16_t image_ffmpeg_read_be16(const uint8_t *data) {
+static uint16_t telosnex_ffmpeg_read_be16(const uint8_t *data) {
   return (uint16_t)(((uint16_t)data[0] << 8) | data[1]);
 }
 
-static uint32_t image_ffmpeg_read_be32(const uint8_t *data) {
+static uint32_t telosnex_ffmpeg_read_be32(const uint8_t *data) {
   return ((uint32_t)data[0] << 24) | ((uint32_t)data[1] << 16) |
          ((uint32_t)data[2] << 8) | data[3];
 }
 
-static uint16_t image_ffmpeg_tiff_u16(const uint8_t *data, int little_endian) {
-  return little_endian ? image_ffmpeg_read_le16(data)
-                       : image_ffmpeg_read_be16(data);
+static uint16_t telosnex_ffmpeg_tiff_u16(const uint8_t *data, int little_endian) {
+  return little_endian ? telosnex_ffmpeg_read_le16(data)
+                       : telosnex_ffmpeg_read_be16(data);
 }
 
-static uint32_t image_ffmpeg_tiff_u32(const uint8_t *data, int little_endian) {
-  return little_endian ? image_ffmpeg_read_le32(data)
-                       : image_ffmpeg_read_be32(data);
+static uint32_t telosnex_ffmpeg_tiff_u32(const uint8_t *data, int little_endian) {
+  return little_endian ? telosnex_ffmpeg_read_le32(data)
+                       : telosnex_ffmpeg_read_be32(data);
 }
 
-static uint32_t image_ffmpeg_tiff_orientation(const uint8_t *tiff,
+static uint32_t telosnex_ffmpeg_tiff_orientation(const uint8_t *tiff,
                                              size_t length) {
-  if (length < 8) return IMAGE_FFMPEG_ORIENTATION_NORMAL;
+  if (length < 8) return TELOSNEX_FFMPEG_ORIENTATION_NORMAL;
   int little_endian;
   if (tiff[0] == 'I' && tiff[1] == 'I')
     little_endian = 1;
   else if (tiff[0] == 'M' && tiff[1] == 'M')
     little_endian = 0;
   else
-    return IMAGE_FFMPEG_ORIENTATION_NORMAL;
-  if (image_ffmpeg_tiff_u16(tiff + 2, little_endian) != 42) {
-    return IMAGE_FFMPEG_ORIENTATION_NORMAL;
+    return TELOSNEX_FFMPEG_ORIENTATION_NORMAL;
+  if (telosnex_ffmpeg_tiff_u16(tiff + 2, little_endian) != 42) {
+    return TELOSNEX_FFMPEG_ORIENTATION_NORMAL;
   }
-  uint32_t ifd_offset = image_ffmpeg_tiff_u32(tiff + 4, little_endian);
+  uint32_t ifd_offset = telosnex_ffmpeg_tiff_u32(tiff + 4, little_endian);
   if (ifd_offset > length || length - ifd_offset < 2) {
-    return IMAGE_FFMPEG_ORIENTATION_NORMAL;
+    return TELOSNEX_FFMPEG_ORIENTATION_NORMAL;
   }
   const uint8_t *ifd = tiff + ifd_offset;
-  uint32_t count = image_ffmpeg_tiff_u16(ifd, little_endian);
+  uint32_t count = telosnex_ffmpeg_tiff_u16(ifd, little_endian);
   if (count > (length - ifd_offset - 2) / 12) {
-    return IMAGE_FFMPEG_ORIENTATION_NORMAL;
+    return TELOSNEX_FFMPEG_ORIENTATION_NORMAL;
   }
   for (uint32_t index = 0; index < count; index++) {
     const uint8_t *entry = ifd + 2 + (size_t)index * 12;
-    if (image_ffmpeg_tiff_u16(entry, little_endian) == 0x0112 &&
-        image_ffmpeg_tiff_u16(entry + 2, little_endian) == 3 &&
-        image_ffmpeg_tiff_u32(entry + 4, little_endian) == 1) {
-      uint32_t orientation = image_ffmpeg_tiff_u16(entry + 8, little_endian);
+    if (telosnex_ffmpeg_tiff_u16(entry, little_endian) == 0x0112 &&
+        telosnex_ffmpeg_tiff_u16(entry + 2, little_endian) == 3 &&
+        telosnex_ffmpeg_tiff_u32(entry + 4, little_endian) == 1) {
+      uint32_t orientation = telosnex_ffmpeg_tiff_u16(entry + 8, little_endian);
       return orientation >= 1 && orientation <= 8
                  ? orientation
-                 : IMAGE_FFMPEG_ORIENTATION_NORMAL;
+                 : TELOSNEX_FFMPEG_ORIENTATION_NORMAL;
     }
   }
-  return IMAGE_FFMPEG_ORIENTATION_NORMAL;
+  return TELOSNEX_FFMPEG_ORIENTATION_NORMAL;
 }
 
 // Finds EXIF TIFF payloads in JPEG, PNG, WebP, and standalone TIFF images.
-static uint32_t image_ffmpeg_exif_orientation(const uint8_t *input,
+static uint32_t telosnex_ffmpeg_exif_orientation(const uint8_t *input,
                                              size_t length) {
   static const uint8_t png_signature[8] = {0x89, 'P', 'N', 'G',
                                            0x0d, 0x0a, 0x1a, 0x0a};
   if (length >= 8 &&
       ((input[0] == 'I' && input[1] == 'I') ||
        (input[0] == 'M' && input[1] == 'M'))) {
-    return image_ffmpeg_tiff_orientation(input, length);
+    return telosnex_ffmpeg_tiff_orientation(input, length);
   }
   if (length >= 4 && input[0] == 0xff && input[1] == 0xd8) {
     size_t offset = 2;
@@ -239,11 +239,11 @@ static uint32_t image_ffmpeg_exif_orientation(const uint8_t *input,
       offset += 2;
       if (marker == 0xd9 || marker == 0xda) break;
       if (marker == 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
-      uint16_t segment_length = image_ffmpeg_read_be16(input + offset);
+      uint16_t segment_length = telosnex_ffmpeg_read_be16(input + offset);
       if (segment_length < 2 || segment_length > length - offset) break;
       if (marker == 0xe1 && segment_length >= 8 &&
           memcmp(input + offset + 2, "Exif\0\0", 6) == 0) {
-        return image_ffmpeg_tiff_orientation(input + offset + 8,
+        return telosnex_ffmpeg_tiff_orientation(input + offset + 8,
                                             segment_length - 8);
       }
       offset += segment_length;
@@ -252,10 +252,10 @@ static uint32_t image_ffmpeg_exif_orientation(const uint8_t *input,
              memcmp(input, png_signature, sizeof(png_signature)) == 0) {
     size_t offset = 8;
     while (offset + 12 <= length) {
-      uint32_t chunk_length = image_ffmpeg_read_be32(input + offset);
+      uint32_t chunk_length = telosnex_ffmpeg_read_be32(input + offset);
       if (chunk_length > length - offset - 12) break;
       if (memcmp(input + offset + 4, "eXIf", 4) == 0) {
-        return image_ffmpeg_tiff_orientation(input + offset + 8,
+        return telosnex_ffmpeg_tiff_orientation(input + offset + 8,
                                             chunk_length);
       }
       offset += (size_t)chunk_length + 12;
@@ -264,7 +264,7 @@ static uint32_t image_ffmpeg_exif_orientation(const uint8_t *input,
              memcmp(input + 8, "WEBP", 4) == 0) {
     size_t offset = 12;
     while (offset + 8 <= length) {
-      uint32_t chunk_length = image_ffmpeg_read_le32(input + offset + 4);
+      uint32_t chunk_length = telosnex_ffmpeg_read_le32(input + offset + 4);
       if (chunk_length > length - offset - 8) break;
       if (memcmp(input + offset, "EXIF", 4) == 0) {
         const uint8_t *exif = input + offset + 8;
@@ -273,15 +273,15 @@ static uint32_t image_ffmpeg_exif_orientation(const uint8_t *input,
           exif += 6;
           exif_length -= 6;
         }
-        return image_ffmpeg_tiff_orientation(exif, exif_length);
+        return telosnex_ffmpeg_tiff_orientation(exif, exif_length);
       }
       offset += 8 + (size_t)chunk_length + (chunk_length & 1u);
     }
   }
-  return IMAGE_FFMPEG_ORIENTATION_NORMAL;
+  return TELOSNEX_FFMPEG_ORIENTATION_NORMAL;
 }
 
-typedef struct image_ffmpeg_ico_selection {
+typedef struct telosnex_ffmpeg_ico_selection {
   int stream_index;
   uint32_t width;
   uint32_t height;
@@ -289,20 +289,20 @@ typedef struct image_ffmpeg_ico_selection {
   uint32_t data_offset;
   uint32_t data_size;
   int is_png;
-} image_ffmpeg_ico_selection;
+} telosnex_ffmpeg_ico_selection;
 
 // Returns 1 for a valid ICO, 0 for another format, and -1 for a malformed ICO
 // header. The largest image is preferred, with bit depth breaking area ties.
-static int image_ffmpeg_select_ico(const uint8_t *input, size_t input_length,
-                                  image_ffmpeg_ico_selection *selection) {
+static int telosnex_ffmpeg_select_ico(const uint8_t *input, size_t input_length,
+                                  telosnex_ffmpeg_ico_selection *selection) {
   static const uint8_t png_signature[8] = {0x89, 'P', 'N', 'G',
                                            0x0d, 0x0a, 0x1a, 0x0a};
-  if (input_length < 6 || image_ffmpeg_read_le16(input) != 0 ||
-      image_ffmpeg_read_le16(input + 2) != 1) {
+  if (input_length < 6 || telosnex_ffmpeg_read_le16(input) != 0 ||
+      telosnex_ffmpeg_read_le16(input + 2) != 1) {
     return 0;
   }
 
-  uint32_t count = image_ffmpeg_read_le16(input + 4);
+  uint32_t count = telosnex_ffmpeg_read_le16(input + 4);
   if (count == 0 || count > (input_length - 6) / 16) return -1;
 
   memset(selection, 0, sizeof(*selection));
@@ -312,9 +312,9 @@ static int image_ffmpeg_select_ico(const uint8_t *input, size_t input_length,
     const uint8_t *entry = input + 6 + (size_t)index * 16;
     uint32_t width = entry[0] == 0 ? 256 : entry[0];
     uint32_t height = entry[1] == 0 ? 256 : entry[1];
-    uint32_t bits_per_pixel = image_ffmpeg_read_le16(entry + 6);
-    uint32_t data_size = image_ffmpeg_read_le32(entry + 8);
-    uint32_t data_offset = image_ffmpeg_read_le32(entry + 12);
+    uint32_t bits_per_pixel = telosnex_ffmpeg_read_le16(entry + 6);
+    uint32_t data_size = telosnex_ffmpeg_read_le32(entry + 8);
+    uint32_t data_offset = telosnex_ffmpeg_read_le32(entry + 12);
     if (data_size < 8 || data_offset > input_length ||
         data_size > input_length - data_offset) {
       continue;
@@ -323,11 +323,11 @@ static int image_ffmpeg_select_ico(const uint8_t *input, size_t input_length,
     const uint8_t *image = input + data_offset;
     int is_png = memcmp(image, png_signature, sizeof(png_signature)) == 0;
     if (!is_png &&
-        (data_size < 40 || image_ffmpeg_read_le32(image) != 40)) {
+        (data_size < 40 || telosnex_ffmpeg_read_le32(image) != 40)) {
       continue;
     }
     if (!is_png && bits_per_pixel == 0 && data_size >= 16) {
-      bits_per_pixel = image_ffmpeg_read_le16(image + 14);
+      bits_per_pixel = telosnex_ffmpeg_read_le16(image + 14);
     }
 
     uint64_t area = (uint64_t)width * height;
@@ -350,9 +350,9 @@ static int image_ffmpeg_select_ico(const uint8_t *input, size_t input_length,
 // Extracts the 1-bit AND transparency mask from a classic BMP-backed ICO.
 // Returns 1 with an owned, top-down GRAY8 plane, 0 when no separate mask is
 // needed, or a negative AVERROR for malformed data/allocation failure.
-static int image_ffmpeg_ico_alpha_mask(
+static int telosnex_ffmpeg_ico_alpha_mask(
     const uint8_t *input, size_t input_length,
-    const image_ffmpeg_ico_selection *selection, uint8_t **mask_data,
+    const telosnex_ffmpeg_ico_selection *selection, uint8_t **mask_data,
     uint32_t *mask_width, uint32_t *mask_height) {
   *mask_data = NULL;
   *mask_width = 0;
@@ -364,11 +364,11 @@ static int image_ffmpeg_ico_alpha_mask(
   }
 
   const uint8_t *dib = input + selection->data_offset;
-  int32_t dib_width = (int32_t)image_ffmpeg_read_le32(dib + 4);
-  int32_t doubled_height = (int32_t)image_ffmpeg_read_le32(dib + 8);
-  uint32_t bits_per_pixel = image_ffmpeg_read_le16(dib + 14);
-  uint32_t compression = image_ffmpeg_read_le32(dib + 16);
-  uint32_t colors_used = image_ffmpeg_read_le32(dib + 32);
+  int32_t dib_width = (int32_t)telosnex_ffmpeg_read_le32(dib + 4);
+  int32_t doubled_height = (int32_t)telosnex_ffmpeg_read_le32(dib + 8);
+  uint32_t bits_per_pixel = telosnex_ffmpeg_read_le16(dib + 14);
+  uint32_t compression = telosnex_ffmpeg_read_le32(dib + 16);
+  uint32_t colors_used = telosnex_ffmpeg_read_le32(dib + 32);
   if (bits_per_pixel >= 32) return 0;
   if (dib_width <= 0 || doubled_height == 0 ||
       doubled_height == INT32_MIN || bits_per_pixel == 0 || compression != 0) {
@@ -414,7 +414,7 @@ static int image_ffmpeg_ico_alpha_mask(
   return 1;
 }
 
-static int image_ffmpeg_has_iso_brand(const char *brands,
+static int telosnex_ffmpeg_has_iso_brand(const char *brands,
                                      const char expected[4]) {
   if (brands == NULL) return 0;
   size_t length = strlen(brands);
@@ -424,7 +424,7 @@ static int image_ffmpeg_has_iso_brand(const char *brands,
   return 0;
 }
 
-static int image_ffmpeg_is_avif(AVFormatContext *format_context) {
+static int telosnex_ffmpeg_is_avif(AVFormatContext *format_context) {
   const AVDictionaryEntry *major_brand =
       av_dict_get(format_context->metadata, "major_brand", NULL, 0);
   const AVDictionaryEntry *compatible_brands =
@@ -432,13 +432,13 @@ static int image_ffmpeg_is_avif(AVFormatContext *format_context) {
   const char *major = major_brand == NULL ? NULL : major_brand->value;
   const char *compatible =
       compatible_brands == NULL ? NULL : compatible_brands->value;
-  return image_ffmpeg_has_iso_brand(major, "avif") ||
-         image_ffmpeg_has_iso_brand(major, "avis") ||
-         image_ffmpeg_has_iso_brand(compatible, "avif") ||
-         image_ffmpeg_has_iso_brand(compatible, "avis");
+  return telosnex_ffmpeg_has_iso_brand(major, "avif") ||
+         telosnex_ffmpeg_has_iso_brand(major, "avis") ||
+         telosnex_ffmpeg_has_iso_brand(compatible, "avif") ||
+         telosnex_ffmpeg_has_iso_brand(compatible, "avis");
 }
 
-static int image_ffmpeg_is_image_codec(AVFormatContext *format_context,
+static int telosnex_ffmpeg_is_image_codec(AVFormatContext *format_context,
                                       enum AVCodecID codec_id) {
   switch (codec_id) {
     case AV_CODEC_ID_MJPEG:
@@ -454,50 +454,50 @@ static int image_ffmpeg_is_image_codec(AVFormatContext *format_context,
     case AV_CODEC_ID_AV1:
       // AV1 also appears in ordinary MP4 video. Only accept it when the
       // ISO-BMFF brands explicitly identify AVIF/AVIS image content.
-      return image_ffmpeg_is_avif(format_context);
+      return telosnex_ffmpeg_is_avif(format_context);
     default:
       return 0;
   }
 }
 
-static int image_ffmpeg_is_alpha_stream(const AVStream *stream);
+static int telosnex_ffmpeg_is_alpha_stream(const AVStream *stream);
 
-static uint32_t image_ffmpeg_format_for_stream(
+static uint32_t telosnex_ffmpeg_format_for_stream(
     AVFormatContext *format_context, const AVStream *stream, int is_ico) {
-  if (is_ico) return IMAGE_FFMPEG_IMAGE_FORMAT_ICO;
+  if (is_ico) return TELOSNEX_FFMPEG_IMAGE_FORMAT_ICO;
   switch (stream->codecpar->codec_id) {
     case AV_CODEC_ID_MJPEG:
-      return IMAGE_FFMPEG_IMAGE_FORMAT_JPEG;
+      return TELOSNEX_FFMPEG_IMAGE_FORMAT_JPEG;
     case AV_CODEC_ID_APNG:
-      return IMAGE_FFMPEG_IMAGE_FORMAT_APNG;
+      return TELOSNEX_FFMPEG_IMAGE_FORMAT_APNG;
     case AV_CODEC_ID_PNG:
       return format_context->iformat != NULL &&
                      strcmp(format_context->iformat->name, "apng") == 0
-                 ? IMAGE_FFMPEG_IMAGE_FORMAT_APNG
-                 : IMAGE_FFMPEG_IMAGE_FORMAT_PNG;
+                 ? TELOSNEX_FFMPEG_IMAGE_FORMAT_APNG
+                 : TELOSNEX_FFMPEG_IMAGE_FORMAT_PNG;
     case AV_CODEC_ID_WEBP:
     case AV_CODEC_ID_WEBP_ANIM:
-      return IMAGE_FFMPEG_IMAGE_FORMAT_WEBP;
+      return TELOSNEX_FFMPEG_IMAGE_FORMAT_WEBP;
     case AV_CODEC_ID_GIF:
-      return IMAGE_FFMPEG_IMAGE_FORMAT_GIF;
+      return TELOSNEX_FFMPEG_IMAGE_FORMAT_GIF;
     case AV_CODEC_ID_BMP:
-      return IMAGE_FFMPEG_IMAGE_FORMAT_BMP;
+      return TELOSNEX_FFMPEG_IMAGE_FORMAT_BMP;
     case AV_CODEC_ID_TIFF:
-      return IMAGE_FFMPEG_IMAGE_FORMAT_TIFF;
+      return TELOSNEX_FFMPEG_IMAGE_FORMAT_TIFF;
     case AV_CODEC_ID_AV1:
-      return image_ffmpeg_is_avif(format_context)
-                 ? IMAGE_FFMPEG_IMAGE_FORMAT_AVIF
-                 : IMAGE_FFMPEG_IMAGE_FORMAT_UNKNOWN;
+      return telosnex_ffmpeg_is_avif(format_context)
+                 ? TELOSNEX_FFMPEG_IMAGE_FORMAT_AVIF
+                 : TELOSNEX_FFMPEG_IMAGE_FORMAT_UNKNOWN;
     case AV_CODEC_ID_PSD:
-      return IMAGE_FFMPEG_IMAGE_FORMAT_PSD;
+      return TELOSNEX_FFMPEG_IMAGE_FORMAT_PSD;
     default:
-      return IMAGE_FFMPEG_IMAGE_FORMAT_UNKNOWN;
+      return TELOSNEX_FFMPEG_IMAGE_FORMAT_UNKNOWN;
   }
 }
 
-static int32_t image_ffmpeg_alpha_hint(AVFormatContext *format_context,
+static int32_t telosnex_ffmpeg_alpha_hint(AVFormatContext *format_context,
                                       const AVStream *stream, int is_ico,
-                                      const image_ffmpeg_ico_selection *ico) {
+                                      const telosnex_ffmpeg_ico_selection *ico) {
   if (is_ico) {
     if (ico->is_png || ico->bits_per_pixel == 32) return 1;
     return ico->bits_per_pixel < 32 ? 1 : -1;  // Classic ICO AND mask.
@@ -505,7 +505,7 @@ static int32_t image_ffmpeg_alpha_hint(AVFormatContext *format_context,
   if (stream->codecpar->codec_id == AV_CODEC_ID_AV1) {
     for (unsigned index = 0; index < format_context->nb_streams; index++) {
       if (format_context->streams[index] != stream &&
-          image_ffmpeg_is_alpha_stream(format_context->streams[index])) {
+          telosnex_ffmpeg_is_alpha_stream(format_context->streams[index])) {
         return 1;
       }
     }
@@ -542,13 +542,13 @@ static int32_t image_ffmpeg_alpha_hint(AVFormatContext *format_context,
   }
 }
 
-static int image_ffmpeg_is_alpha_stream(const AVStream *stream) {
+static int telosnex_ffmpeg_is_alpha_stream(const AVStream *stream) {
   const AVDictionaryEntry *title =
       av_dict_get(stream->metadata, "title", NULL, 0);
   return title != NULL && strcmp(title->value, "Alpha") == 0;
 }
 
-static int image_ffmpeg_receive_first_frames(
+static int telosnex_ffmpeg_receive_first_frames(
     AVFormatContext *format_context, AVCodecContext *color_codec_context,
     int color_stream_index, AVFrame *color_frame,
     AVCodecContext *alpha_codec_context, int alpha_stream_index,
@@ -608,52 +608,52 @@ static int image_ffmpeg_receive_first_frames(
 
 #endif
 
-IMAGE_FFMPEG_EXPORT int32_t image_ffmpeg_probe_image(
+TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_probe_image(
     const uint8_t *input, uint32_t input_length,
-    image_ffmpeg_image_info *output) {
-  if (output == NULL) return IMAGE_FFMPEG_ERROR_INVALID_ARGUMENT;
+    telosnex_ffmpeg_image_info *output) {
+  if (output == NULL) return TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT;
   memset(output, 0, sizeof(*output));
   if (input == NULL || input_length == 0) {
-    return IMAGE_FFMPEG_ERROR_INVALID_ARGUMENT;
+    return TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT;
   }
-  output->orientation = IMAGE_FFMPEG_ORIENTATION_NORMAL;
+  output->orientation = TELOSNEX_FFMPEG_ORIENTATION_NORMAL;
   output->has_alpha = -1;
-#if defined(IMAGE_FFMPEG_WITH_FFMPEG)
-  image_ffmpeg_prepare_ffmpeg();
+#if defined(TELOSNEX_FFMPEG_WITH_FFMPEG)
+  telosnex_ffmpeg_prepare_ffmpeg();
   const int avio_buffer_size = 4096;
-  int32_t status = IMAGE_FFMPEG_ERROR_DECODE;
+  int32_t status = TELOSNEX_FFMPEG_ERROR_DECODE;
   int stream_index = -1;
   int ico_status;
-  image_ffmpeg_ico_selection ico_selection;
+  telosnex_ffmpeg_ico_selection ico_selection;
   AVIOContext *avio_context = NULL;
   AVFormatContext *format_context = NULL;
   uint8_t *avio_buffer = NULL;
-  image_ffmpeg_memory_input memory_input = {input, input_length, 0};
+  telosnex_ffmpeg_memory_input memory_input = {input, input_length, 0};
 
-  ico_status = image_ffmpeg_select_ico(input, input_length, &ico_selection);
+  ico_status = telosnex_ffmpeg_select_ico(input, input_length, &ico_selection);
   if (ico_status < 0) goto cleanup;
   avio_buffer = (uint8_t *)av_malloc((size_t)avio_buffer_size);
   if (avio_buffer == NULL) {
-    status = IMAGE_FFMPEG_ERROR_OUT_OF_MEMORY;
+    status = TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
     goto cleanup;
   }
   avio_context = avio_alloc_context(
-      avio_buffer, avio_buffer_size, 0, &memory_input, image_ffmpeg_read_memory,
-      NULL, image_ffmpeg_seek_memory);
+      avio_buffer, avio_buffer_size, 0, &memory_input, telosnex_ffmpeg_read_memory,
+      NULL, telosnex_ffmpeg_seek_memory);
   if (avio_context == NULL) {
-    status = IMAGE_FFMPEG_ERROR_OUT_OF_MEMORY;
+    status = TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
     goto cleanup;
   }
   avio_buffer = NULL;
   format_context = avformat_alloc_context();
   if (format_context == NULL) {
-    status = IMAGE_FFMPEG_ERROR_OUT_OF_MEMORY;
+    status = TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
     goto cleanup;
   }
   format_context->pb = avio_context;
   format_context->flags |= AVFMT_FLAG_CUSTOM_IO;
   if (avformat_open_input(&format_context, NULL, NULL, NULL) < 0) {
-    status = IMAGE_FFMPEG_ERROR_NOT_IMAGE;
+    status = TELOSNEX_FFMPEG_ERROR_NOT_IMAGE;
     goto cleanup;
   }
   // Populate dimensions, pixel-format hints, and advertised frame counts.
@@ -664,19 +664,19 @@ IMAGE_FFMPEG_EXPORT int32_t image_ffmpeg_probe_image(
                                            -1, -1, NULL, 0);
   if (stream_index < 0 ||
       (unsigned)stream_index >= format_context->nb_streams) {
-    status = IMAGE_FFMPEG_ERROR_NOT_IMAGE;
+    status = TELOSNEX_FFMPEG_ERROR_NOT_IMAGE;
     goto cleanup;
   }
   AVStream *stream = format_context->streams[stream_index];
-  if (!image_ffmpeg_is_image_codec(format_context,
+  if (!telosnex_ffmpeg_is_image_codec(format_context,
                                   stream->codecpar->codec_id)) {
-    status = IMAGE_FFMPEG_ERROR_NOT_IMAGE;
+    status = TELOSNEX_FFMPEG_ERROR_NOT_IMAGE;
     goto cleanup;
   }
-  uint32_t format = image_ffmpeg_format_for_stream(
+  uint32_t format = telosnex_ffmpeg_format_for_stream(
       format_context, stream, ico_status > 0);
-  if (format == IMAGE_FFMPEG_IMAGE_FORMAT_UNKNOWN) {
-    status = IMAGE_FFMPEG_ERROR_NOT_IMAGE;
+  if (format == TELOSNEX_FFMPEG_IMAGE_FORMAT_UNKNOWN) {
+    status = TELOSNEX_FFMPEG_ERROR_NOT_IMAGE;
     goto cleanup;
   }
   int width = ico_status > 0 ? (int)ico_selection.width
@@ -685,10 +685,10 @@ IMAGE_FFMPEG_EXPORT int32_t image_ffmpeg_probe_image(
                               : stream->codecpar->height;
   if (width <= 0 || height <= 0 ||
       (int64_t)width * height > 100000000) {
-    status = IMAGE_FFMPEG_ERROR_UNSUPPORTED;
+    status = TELOSNEX_FFMPEG_ERROR_UNSUPPORTED;
     goto cleanup;
   }
-  uint32_t orientation = image_ffmpeg_exif_orientation(input, input_length);
+  uint32_t orientation = telosnex_ffmpeg_exif_orientation(input, input_length);
   output->format = format;
   output->width = (uint32_t)width;
   output->height = (uint32_t)height;
@@ -699,14 +699,14 @@ IMAGE_FFMPEG_EXPORT int32_t image_ffmpeg_probe_image(
       stream->nb_frames > 0 && (uint64_t)stream->nb_frames <= UINT32_MAX
           ? (uint32_t)stream->nb_frames
           : 0;
-  if (output->frame_count == 0 && format != IMAGE_FFMPEG_IMAGE_FORMAT_APNG &&
-      format != IMAGE_FFMPEG_IMAGE_FORMAT_GIF &&
-      format != IMAGE_FFMPEG_IMAGE_FORMAT_WEBP) {
+  if (output->frame_count == 0 && format != TELOSNEX_FFMPEG_IMAGE_FORMAT_APNG &&
+      format != TELOSNEX_FFMPEG_IMAGE_FORMAT_GIF &&
+      format != TELOSNEX_FFMPEG_IMAGE_FORMAT_WEBP) {
     output->frame_count = 1;
   }
-  output->has_alpha = image_ffmpeg_alpha_hint(
+  output->has_alpha = telosnex_ffmpeg_alpha_hint(
       format_context, stream, ico_status > 0, &ico_selection);
-  status = IMAGE_FFMPEG_OK;
+  status = TELOSNEX_FFMPEG_OK;
 
 cleanup:
   avformat_close_input(&format_context);
@@ -717,21 +717,21 @@ cleanup:
   av_free(avio_buffer);
   return status;
 #else
-  return IMAGE_FFMPEG_ERROR_FFMPEG_NOT_LINKED;
+  return TELOSNEX_FFMPEG_ERROR_FFMPEG_NOT_LINKED;
 #endif
 }
 
-#if defined(IMAGE_FFMPEG_WITH_FFMPEG)
+#if defined(TELOSNEX_FFMPEG_WITH_FFMPEG)
 
-typedef struct image_ffmpeg_box_cell {
+typedef struct telosnex_ffmpeg_box_cell {
   uint64_t red;
   uint64_t green;
   uint64_t blue;
   uint64_t alpha;
   uint64_t count;
-} image_ffmpeg_box_cell;
+} telosnex_ffmpeg_box_cell;
 
-static void image_ffmpeg_box_dimensions(uint32_t source_width,
+static void telosnex_ffmpeg_box_dimensions(uint32_t source_width,
                                         uint32_t source_height,
                                         uint32_t max_dimension,
                                         uint32_t *destination_width,
@@ -756,7 +756,7 @@ static void image_ffmpeg_box_dimensions(uint32_t source_width,
     *destination_height = 1;
 }
 
-static void image_ffmpeg_finish_box_row(const image_ffmpeg_box_cell *cells,
+static void telosnex_ffmpeg_finish_box_row(const telosnex_ffmpeg_box_cell *cells,
                                         uint32_t destination_width,
                                         uint32_t destination_y,
                                         uint32_t alpha_mode,
@@ -764,30 +764,30 @@ static void image_ffmpeg_finish_box_row(const image_ffmpeg_box_cell *cells,
   uint8_t *output_pixel =
       destination + (size_t)destination_y * destination_width * 4u;
   for (uint32_t x = 0; x < destination_width; x++, output_pixel += 4) {
-    const image_ffmpeg_box_cell *cell = cells + x;
+    const telosnex_ffmpeg_box_cell *cell = cells + x;
     if (cell->count == 0)
       continue;
     const uint64_t half = cell->count >> 1;
     output_pixel[0] = (uint8_t)((cell->red + half) / cell->count);
     output_pixel[1] = (uint8_t)((cell->green + half) / cell->count);
     output_pixel[2] = (uint8_t)((cell->blue + half) / cell->count);
-    output_pixel[3] = alpha_mode == IMAGE_FFMPEG_BOX_ALPHA_OPAQUE_ONLY
+    output_pixel[3] = alpha_mode == TELOSNEX_FFMPEG_BOX_ALPHA_OPAQUE_ONLY
                           ? 255u
                           : (uint8_t)((cell->alpha + half) / cell->count);
   }
 }
 
-typedef struct image_ffmpeg_rgba_scratch {
+typedef struct telosnex_ffmpeg_rgba_scratch {
   uint8_t *data;
   size_t length;
   size_t discarded_length;
   int is_mapping;
-} image_ffmpeg_rgba_scratch;
+} telosnex_ffmpeg_rgba_scratch;
 
-static int image_ffmpeg_allocate_rgba_scratch(
-    size_t length, image_ffmpeg_rgba_scratch *scratch) {
+static int telosnex_ffmpeg_allocate_rgba_scratch(
+    size_t length, telosnex_ffmpeg_rgba_scratch *scratch) {
   memset(scratch, 0, sizeof(*scratch));
-#if IMAGE_FFMPEG_HAS_DISCARDABLE_MAPPING
+#if TELOSNEX_FFMPEG_HAS_DISCARDABLE_MAPPING
   void *mapping = mmap(NULL, length, PROT_READ | PROT_WRITE,
                        MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
   if (mapping != MAP_FAILED) {
@@ -803,9 +803,9 @@ static int image_ffmpeg_allocate_rgba_scratch(
   return 0;
 }
 
-static void image_ffmpeg_discard_rgba_scratch(
-    image_ffmpeg_rgba_scratch *scratch, size_t completed_length) {
-#if IMAGE_FFMPEG_HAS_DISCARDABLE_MAPPING
+static void telosnex_ffmpeg_discard_rgba_scratch(
+    telosnex_ffmpeg_rgba_scratch *scratch, size_t completed_length) {
+#if TELOSNEX_FFMPEG_HAS_DISCARDABLE_MAPPING
   if (!scratch->is_mapping || completed_length <= scratch->discarded_length)
     return;
   const long system_page_size = sysconf(_SC_PAGESIZE);
@@ -824,10 +824,10 @@ static void image_ffmpeg_discard_rgba_scratch(
 #endif
 }
 
-static void image_ffmpeg_release_rgba_scratch(
-    image_ffmpeg_rgba_scratch *scratch) {
+static void telosnex_ffmpeg_release_rgba_scratch(
+    telosnex_ffmpeg_rgba_scratch *scratch) {
   if (scratch->data == NULL) return;
-#if IMAGE_FFMPEG_HAS_DISCARDABLE_MAPPING
+#if TELOSNEX_FFMPEG_HAS_DISCARDABLE_MAPPING
   if (scratch->is_mapping) {
     (void)munmap(scratch->data, scratch->length);
     memset(scratch, 0, sizeof(*scratch));
@@ -843,15 +843,15 @@ static void image_ffmpeg_release_rgba_scratch(
 // conversion is in progress; each row is folded immediately. On POSIX native
 // targets, sparse virtual storage preserves libswscale's global destination
 // offsets while completed physical pages are discarded after accumulation.
-static int32_t image_ffmpeg_box_average_frame_rgba(
+static int32_t telosnex_ffmpeg_box_average_frame_rgba(
     const AVFrame *frame, enum AVPixelFormat source_format,
     int source_full_range, const uint8_t *external_alpha,
-    uint32_t max_dimension, uint32_t alpha_mode, image_ffmpeg_image *output) {
+    uint32_t max_dimension, uint32_t alpha_mode, telosnex_ffmpeg_image *output) {
   const uint32_t source_width = (uint32_t)frame->width;
   const uint32_t source_height = (uint32_t)frame->height;
   uint32_t destination_width;
   uint32_t destination_height;
-  image_ffmpeg_box_dimensions(source_width, source_height, max_dimension,
+  telosnex_ffmpeg_box_dimensions(source_width, source_height, max_dimension,
                               &destination_width, &destination_height);
 
   const uint64_t destination_length =
@@ -860,20 +860,20 @@ static int32_t image_ffmpeg_box_average_frame_rgba(
       (uint64_t)source_width * source_height * 4u;
   if (source_width > INT_MAX / 4u || destination_length > UINT32_MAX ||
       scratch_length > SIZE_MAX ||
-      (uint64_t)destination_width * sizeof(image_ffmpeg_box_cell) > SIZE_MAX) {
-    return IMAGE_FFMPEG_ERROR_UNSUPPORTED;
+      (uint64_t)destination_width * sizeof(telosnex_ffmpeg_box_cell) > SIZE_MAX) {
+    return TELOSNEX_FFMPEG_ERROR_UNSUPPORTED;
   }
 
-  int32_t status = IMAGE_FFMPEG_ERROR_DECODE;
+  int32_t status = TELOSNEX_FFMPEG_ERROR_DECODE;
   uint8_t *destination = (uint8_t *)calloc(1, (size_t)destination_length);
-  image_ffmpeg_box_cell *cells = (image_ffmpeg_box_cell *)calloc(
-      destination_width, sizeof(image_ffmpeg_box_cell));
-  image_ffmpeg_rgba_scratch scratch;
+  telosnex_ffmpeg_box_cell *cells = (telosnex_ffmpeg_box_cell *)calloc(
+      destination_width, sizeof(telosnex_ffmpeg_box_cell));
+  telosnex_ffmpeg_rgba_scratch scratch;
   memset(&scratch, 0, sizeof(scratch));
   struct SwsContext *scale_context = NULL;
   if (destination == NULL || cells == NULL ||
-      image_ffmpeg_allocate_rgba_scratch((size_t)scratch_length, &scratch) < 0) {
-    status = IMAGE_FFMPEG_ERROR_OUT_OF_MEMORY;
+      telosnex_ffmpeg_allocate_rgba_scratch((size_t)scratch_length, &scratch) < 0) {
+    status = TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
     goto cleanup;
   }
 
@@ -881,10 +881,10 @@ static int32_t image_ffmpeg_box_average_frame_rgba(
   if (description == NULL) goto cleanup;
   scale_context = sws_getContext(
       frame->width, frame->height, source_format, frame->width, frame->height,
-      AV_PIX_FMT_RGBA, IMAGE_FFMPEG_YUV_TO_RGBA_FLAGS, NULL, NULL, NULL);
+      AV_PIX_FMT_RGBA, TELOSNEX_FFMPEG_YUV_TO_RGBA_FLAGS, NULL, NULL, NULL);
   if (scale_context == NULL ||
       (source_full_range &&
-       image_ffmpeg_set_source_full_range(scale_context) < 0)) {
+       telosnex_ffmpeg_set_source_full_range(scale_context) < 0)) {
     goto cleanup;
   }
 
@@ -922,11 +922,11 @@ static int32_t image_ffmpeg_box_average_frame_rgba(
       const uint32_t destination_y =
           (uint32_t)(((uint64_t)source_y * destination_height) / source_height);
       if (destination_y != current_destination_y) {
-        image_ffmpeg_finish_box_row(cells, destination_width,
+        telosnex_ffmpeg_finish_box_row(cells, destination_width,
                                     current_destination_y, alpha_mode,
                                     destination);
         memset(cells, 0,
-               (size_t)destination_width * sizeof(image_ffmpeg_box_cell));
+               (size_t)destination_width * sizeof(telosnex_ffmpeg_box_cell));
         current_destination_y = destination_y;
       }
 
@@ -946,7 +946,7 @@ static int32_t image_ffmpeg_box_average_frame_rgba(
                 : (uint32_t)(((uint64_t)(destination_x + 1u) * source_width +
                               destination_width - 1u) /
                              destination_width);
-        image_ffmpeg_box_cell *cell = cells + destination_x;
+        telosnex_ffmpeg_box_cell *cell = cells + destination_x;
         const uint8_t *pixel = row + (size_t)source_x_start * 4u;
         for (uint32_t source_x = source_x_start; source_x < source_x_end;
              source_x++, pixel += 4) {
@@ -954,7 +954,7 @@ static int32_t image_ffmpeg_box_average_frame_rgba(
               external_alpha == NULL
                   ? pixel[3]
                   : external_alpha[(size_t)source_y * source_width + source_x];
-          if (alpha_mode == IMAGE_FFMPEG_BOX_ALPHA_OPAQUE_ONLY &&
+          if (alpha_mode == TELOSNEX_FFMPEG_BOX_ALPHA_OPAQUE_ONLY &&
               alpha != 255u) {
             continue;
           }
@@ -967,25 +967,25 @@ static int32_t image_ffmpeg_box_average_frame_rgba(
       }
     }
     produced_y = produced_end;
-    image_ffmpeg_discard_rgba_scratch(
+    telosnex_ffmpeg_discard_rgba_scratch(
         &scratch, (size_t)produced_y * destination_linesize[0]);
   }
   if (produced_y != source_height) goto cleanup;
 
-  image_ffmpeg_finish_box_row(cells, destination_width, current_destination_y,
+  telosnex_ffmpeg_finish_box_row(cells, destination_width, current_destination_y,
                               alpha_mode, destination);
   output->data = destination;
   output->length = (uint32_t)destination_length;
   output->width = destination_width;
   output->height = destination_height;
   output->stride = destination_width * 4u;
-  output->pixel_format = IMAGE_FFMPEG_PIXEL_FORMAT_RGBA8888;
+  output->pixel_format = TELOSNEX_FFMPEG_PIXEL_FORMAT_RGBA8888;
   destination = NULL;
-  status = IMAGE_FFMPEG_OK;
+  status = TELOSNEX_FFMPEG_OK;
 
 cleanup:
   sws_freeContext(scale_context);
-  image_ffmpeg_release_rgba_scratch(&scratch);
+  telosnex_ffmpeg_release_rgba_scratch(&scratch);
   free(cells);
   free(destination);
   return status;
@@ -993,29 +993,29 @@ cleanup:
 
 #endif
 
-static int32_t image_ffmpeg_decode_image_rgba_impl(
+static int32_t telosnex_ffmpeg_decode_image_rgba_impl(
     const uint8_t *input,
     uint32_t input_length,
     uint32_t max_width,
     uint32_t max_height,
     uint32_t box_max_dimension,
     uint32_t box_alpha_mode,
-    image_ffmpeg_image *output) {
-  if (output == NULL) return IMAGE_FFMPEG_ERROR_INVALID_ARGUMENT;
+    telosnex_ffmpeg_image *output) {
+  if (output == NULL) return TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT;
   memset(output, 0, sizeof(*output));
   if (input == NULL || input_length == 0) {
-    return IMAGE_FFMPEG_ERROR_INVALID_ARGUMENT;
+    return TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT;
   }
 
-#if defined(IMAGE_FFMPEG_WITH_FFMPEG)
-  image_ffmpeg_prepare_ffmpeg();
+#if defined(TELOSNEX_FFMPEG_WITH_FFMPEG)
+  telosnex_ffmpeg_prepare_ffmpeg();
   const int avio_buffer_size = 4096;
   const int64_t max_source_pixels = 100000000;
-  int32_t status = IMAGE_FFMPEG_ERROR_DECODE;
+  int32_t status = TELOSNEX_FFMPEG_ERROR_DECODE;
   int stream_index = -1;
   int alpha_stream_index = -1;
   int ico_status;
-  image_ffmpeg_ico_selection ico_selection;
+  telosnex_ffmpeg_ico_selection ico_selection;
   AVIOContext *avio_context = NULL;
   AVFormatContext *format_context = NULL;
   AVCodecContext *codec_context = NULL;
@@ -1032,24 +1032,24 @@ static int32_t image_ffmpeg_decode_image_rgba_impl(
   uint8_t *ico_alpha = NULL;
   uint32_t ico_alpha_width = 0;
   uint32_t ico_alpha_height = 0;
-  image_ffmpeg_memory_input memory_input = {input, input_length, 0};
+  telosnex_ffmpeg_memory_input memory_input = {input, input_length, 0};
 
-  ico_status = image_ffmpeg_select_ico(input, input_length, &ico_selection);
+  ico_status = telosnex_ffmpeg_select_ico(input, input_length, &ico_selection);
   if (ico_status < 0) {
-    status = IMAGE_FFMPEG_ERROR_DECODE;
+    status = TELOSNEX_FFMPEG_ERROR_DECODE;
     goto cleanup;
   }
 
   avio_buffer = (uint8_t *)av_malloc((size_t)avio_buffer_size);
   if (avio_buffer == NULL) {
-    status = IMAGE_FFMPEG_ERROR_OUT_OF_MEMORY;
+    status = TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
     goto cleanup;
   }
   avio_context = avio_alloc_context(
-      avio_buffer, avio_buffer_size, 0, &memory_input, image_ffmpeg_read_memory,
-      NULL, image_ffmpeg_seek_memory);
+      avio_buffer, avio_buffer_size, 0, &memory_input, telosnex_ffmpeg_read_memory,
+      NULL, telosnex_ffmpeg_seek_memory);
   if (avio_context == NULL) {
-    status = IMAGE_FFMPEG_ERROR_OUT_OF_MEMORY;
+    status = TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
     goto cleanup;
   }
   // Ownership of the buffer has moved into the AVIO context.
@@ -1057,14 +1057,14 @@ static int32_t image_ffmpeg_decode_image_rgba_impl(
 
   format_context = avformat_alloc_context();
   if (format_context == NULL) {
-    status = IMAGE_FFMPEG_ERROR_OUT_OF_MEMORY;
+    status = TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
     goto cleanup;
   }
   format_context->pb = avio_context;
   format_context->flags |= AVFMT_FLAG_CUSTOM_IO;
 
   if (avformat_open_input(&format_context, NULL, NULL, NULL) < 0) {
-    status = IMAGE_FFMPEG_ERROR_NOT_IMAGE;
+    status = TELOSNEX_FFMPEG_ERROR_NOT_IMAGE;
     goto cleanup;
   }
 
@@ -1072,7 +1072,7 @@ static int32_t image_ffmpeg_decode_image_rgba_impl(
     stream_index = ico_selection.stream_index;
     if (stream_index < 0 ||
         (unsigned)stream_index >= format_context->nb_streams) {
-      status = IMAGE_FFMPEG_ERROR_DECODE;
+      status = TELOSNEX_FFMPEG_ERROR_DECODE;
       goto cleanup;
     }
   } else {
@@ -1080,7 +1080,7 @@ static int32_t image_ffmpeg_decode_image_rgba_impl(
                                        -1, NULL, 0);
   }
   if (stream_index < 0) {
-    status = IMAGE_FFMPEG_ERROR_NOT_IMAGE;
+    status = TELOSNEX_FFMPEG_ERROR_NOT_IMAGE;
     goto cleanup;
   }
 
@@ -1089,17 +1089,17 @@ static int32_t image_ffmpeg_decode_image_rgba_impl(
       (stream->disposition & AV_DISPOSITION_DEPENDENT) != 0) {
     // FFmpeg exposes AVIF grid cells as dependent streams but does not compose
     // the primary grid image. Reject rather than return one tile.
-    status = IMAGE_FFMPEG_ERROR_UNSUPPORTED;
+    status = TELOSNEX_FFMPEG_ERROR_UNSUPPORTED;
     goto cleanup;
   }
-  if (!image_ffmpeg_is_image_codec(format_context,
+  if (!telosnex_ffmpeg_is_image_codec(format_context,
                                   stream->codecpar->codec_id)) {
-    status = IMAGE_FFMPEG_ERROR_NOT_IMAGE;
+    status = TELOSNEX_FFMPEG_ERROR_NOT_IMAGE;
     goto cleanup;
   }
   const AVCodec *codec = avcodec_find_decoder(stream->codecpar->codec_id);
   if (codec == NULL) {
-    status = IMAGE_FFMPEG_ERROR_UNSUPPORTED;
+    status = TELOSNEX_FFMPEG_ERROR_UNSUPPORTED;
     goto cleanup;
   }
 
@@ -1108,7 +1108,7 @@ static int32_t image_ffmpeg_decode_image_rgba_impl(
       AVStream *candidate = format_context->streams[index];
       if ((int)index != stream_index &&
           candidate->codecpar->codec_id == AV_CODEC_ID_AV1 &&
-          image_ffmpeg_is_alpha_stream(candidate)) {
+          telosnex_ffmpeg_is_alpha_stream(candidate)) {
         alpha_stream_index = (int)index;
         break;
       }
@@ -1122,7 +1122,7 @@ static int32_t image_ffmpeg_decode_image_rgba_impl(
     AVStream *alpha_stream = format_context->streams[alpha_stream_index];
     alpha_codec = avcodec_find_decoder(alpha_stream->codecpar->codec_id);
     if (alpha_codec == NULL) {
-      status = IMAGE_FFMPEG_ERROR_UNSUPPORTED;
+      status = TELOSNEX_FFMPEG_ERROR_UNSUPPORTED;
       goto cleanup;
     }
     alpha_codec_context = avcodec_alloc_context3(alpha_codec);
@@ -1131,7 +1131,7 @@ static int32_t image_ffmpeg_decode_image_rgba_impl(
   if (codec_context == NULL || packet == NULL || frame == NULL ||
       (alpha_stream_index >= 0 &&
        (alpha_codec_context == NULL || alpha_frame == NULL))) {
-    status = IMAGE_FFMPEG_ERROR_OUT_OF_MEMORY;
+    status = TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
     goto cleanup;
   }
   if (avcodec_parameters_to_context(codec_context, stream->codecpar) < 0) {
@@ -1144,7 +1144,7 @@ static int32_t image_ffmpeg_decode_image_rgba_impl(
   codec_context->max_pixels = max_source_pixels;
   codec_context->thread_count = 1;
   if (avcodec_open2(codec_context, codec, NULL) < 0) {
-    status = IMAGE_FFMPEG_ERROR_UNSUPPORTED;
+    status = TELOSNEX_FFMPEG_ERROR_UNSUPPORTED;
     goto cleanup;
   }
   if (alpha_codec_context != NULL) {
@@ -1156,32 +1156,32 @@ static int32_t image_ffmpeg_decode_image_rgba_impl(
     alpha_codec_context->max_pixels = max_source_pixels;
     alpha_codec_context->thread_count = 1;
     if (avcodec_open2(alpha_codec_context, alpha_codec, NULL) < 0) {
-      status = IMAGE_FFMPEG_ERROR_UNSUPPORTED;
+      status = TELOSNEX_FFMPEG_ERROR_UNSUPPORTED;
       goto cleanup;
     }
   }
 
-  if (image_ffmpeg_receive_first_frames(
+  if (telosnex_ffmpeg_receive_first_frames(
           format_context, codec_context, stream_index, frame,
           alpha_codec_context, alpha_stream_index, alpha_frame, packet) < 0) {
     goto cleanup;
   }
   if (frame->width <= 0 || frame->height <= 0 ||
       (int64_t)frame->width * frame->height > max_source_pixels) {
-    status = IMAGE_FFMPEG_ERROR_UNSUPPORTED;
+    status = TELOSNEX_FFMPEG_ERROR_UNSUPPORTED;
     goto cleanup;
   }
 
   if (ico_status > 0) {
-    int mask_status = image_ffmpeg_ico_alpha_mask(
+    int mask_status = telosnex_ffmpeg_ico_alpha_mask(
         input, input_length, &ico_selection, &ico_alpha, &ico_alpha_width,
         &ico_alpha_height);
     if (mask_status == AVERROR(ENOMEM)) {
-      status = IMAGE_FFMPEG_ERROR_OUT_OF_MEMORY;
+      status = TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
       goto cleanup;
     }
     if (mask_status < 0) {
-      status = IMAGE_FFMPEG_ERROR_DECODE;
+      status = TELOSNEX_FFMPEG_ERROR_DECODE;
       goto cleanup;
     }
   }
@@ -1211,7 +1211,7 @@ static int32_t image_ffmpeg_decode_image_rgba_impl(
     }
   }
   if (destination_width > INT_MAX || destination_height > INT_MAX) {
-    status = IMAGE_FFMPEG_ERROR_INVALID_ARGUMENT;
+    status = TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT;
     goto cleanup;
   }
 
@@ -1219,7 +1219,7 @@ static int32_t image_ffmpeg_decode_image_rgba_impl(
   uint8_t *destination_data[4] = {NULL, NULL, NULL, NULL};
   int destination_linesize[4] = {0, 0, 0, 0};
   int source_full_range = frame->color_range == AVCOL_RANGE_JPEG;
-  enum AVPixelFormat source_format = image_ffmpeg_normalize_source_format(
+  enum AVPixelFormat source_format = telosnex_ffmpeg_normalize_source_format(
       (enum AVPixelFormat)frame->format, &source_full_range);
   if (box_max_dimension == 0) {
     rgba_size = av_image_get_buffer_size(
@@ -1229,7 +1229,7 @@ static int32_t image_ffmpeg_decode_image_rgba_impl(
     // black, not leftover memory.
     rgba = (uint8_t *)calloc(1, (size_t)rgba_size);
     if (rgba == NULL) {
-      status = IMAGE_FFMPEG_ERROR_OUT_OF_MEMORY;
+      status = TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
       goto cleanup;
     }
     if (av_image_fill_arrays(destination_data, destination_linesize, rgba,
@@ -1241,10 +1241,10 @@ static int32_t image_ffmpeg_decode_image_rgba_impl(
     scale_context = sws_getContext(
         frame->width, frame->height, source_format, (int)destination_width,
         (int)destination_height, AV_PIX_FMT_RGBA,
-        IMAGE_FFMPEG_YUV_TO_RGBA_FLAGS, NULL, NULL, NULL);
+        TELOSNEX_FFMPEG_YUV_TO_RGBA_FLAGS, NULL, NULL, NULL);
     if (scale_context == NULL ||
         (source_full_range &&
-         image_ffmpeg_set_source_full_range(scale_context) < 0) ||
+         telosnex_ffmpeg_set_source_full_range(scale_context) < 0) ||
         sws_scale(scale_context, (const uint8_t *const *)frame->data,
                   frame->linesize, 0, frame->height, destination_data,
                   destination_linesize) != (int)destination_height) {
@@ -1282,7 +1282,7 @@ static int32_t image_ffmpeg_decode_image_rgba_impl(
     size_t alpha_size = (size_t)destination_width * destination_height;
     alpha = (uint8_t *)malloc(alpha_size);
     if (alpha == NULL) {
-      status = IMAGE_FFMPEG_ERROR_OUT_OF_MEMORY;
+      status = TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
       goto cleanup;
     }
     uint8_t *alpha_data[4] = {alpha, NULL, NULL, NULL};
@@ -1308,7 +1308,7 @@ static int32_t image_ffmpeg_decode_image_rgba_impl(
   }
 
   if (box_max_dimension != 0) {
-    status = image_ffmpeg_box_average_frame_rgba(
+    status = telosnex_ffmpeg_box_average_frame_rgba(
         frame, source_format, source_full_range, alpha, box_max_dimension,
         box_alpha_mode, output);
     goto cleanup;
@@ -1319,9 +1319,9 @@ static int32_t image_ffmpeg_decode_image_rgba_impl(
   output->width = destination_width;
   output->height = destination_height;
   output->stride = (uint32_t)destination_linesize[0];
-  output->pixel_format = IMAGE_FFMPEG_PIXEL_FORMAT_RGBA8888;
+  output->pixel_format = TELOSNEX_FFMPEG_PIXEL_FORMAT_RGBA8888;
   rgba = NULL;
-  status = IMAGE_FFMPEG_OK;
+  status = TELOSNEX_FFMPEG_OK;
 
 cleanup:
   free(ico_alpha);
@@ -1346,37 +1346,37 @@ cleanup:
   (void)max_height;
   (void)box_max_dimension;
   (void)box_alpha_mode;
-  return IMAGE_FFMPEG_ERROR_FFMPEG_NOT_LINKED;
+  return TELOSNEX_FFMPEG_ERROR_FFMPEG_NOT_LINKED;
 #endif
 }
 
-IMAGE_FFMPEG_EXPORT int32_t image_ffmpeg_decode_image_rgba(
+TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_decode_image_rgba(
     const uint8_t *input, uint32_t input_length, uint32_t max_width,
-    uint32_t max_height, image_ffmpeg_image *output) {
-  return image_ffmpeg_decode_image_rgba_impl(
+    uint32_t max_height, telosnex_ffmpeg_image *output) {
+  return telosnex_ffmpeg_decode_image_rgba_impl(
       input, input_length, max_width, max_height, 0, 0, output);
 }
 
-IMAGE_FFMPEG_EXPORT int32_t image_ffmpeg_decode_image_rgba_box_average(
+TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_decode_image_rgba_box_average(
     const uint8_t *input, uint32_t input_length, uint32_t max_dimension,
-    uint32_t alpha_mode, image_ffmpeg_image *output) {
-  if (output == NULL) return IMAGE_FFMPEG_ERROR_INVALID_ARGUMENT;
+    uint32_t alpha_mode, telosnex_ffmpeg_image *output) {
+  if (output == NULL) return TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT;
   memset(output, 0, sizeof(*output));
   if (input == NULL || input_length == 0 || max_dimension == 0 ||
-      alpha_mode > IMAGE_FFMPEG_BOX_ALPHA_OPAQUE_ONLY) {
-    return IMAGE_FFMPEG_ERROR_INVALID_ARGUMENT;
+      alpha_mode > TELOSNEX_FFMPEG_BOX_ALPHA_OPAQUE_ONLY) {
+    return TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT;
   }
 
-  return image_ffmpeg_decode_image_rgba_impl(
+  return telosnex_ffmpeg_decode_image_rgba_impl(
       input, input_length, 0, 0, max_dimension, alpha_mode, output);
 }
 
-#if defined(IMAGE_FFMPEG_WITH_FFMPEG)
-static int32_t image_ffmpeg_encode_rgba(
+#if defined(TELOSNEX_FFMPEG_WITH_FFMPEG)
+static int32_t telosnex_ffmpeg_encode_rgba(
     const uint8_t *rgba, uint32_t width, uint32_t height, uint32_t stride,
     enum AVCodecID codec_id, uint32_t option, uint32_t jpeg_chroma,
-    uint32_t jpeg_background_argb, image_ffmpeg_buffer *output) {
-  int32_t status = IMAGE_FFMPEG_ERROR_ENCODE;
+    uint32_t jpeg_background_argb, telosnex_ffmpeg_buffer *output) {
+  int32_t status = TELOSNEX_FFMPEG_ERROR_ENCODE;
   const AVCodec *codec = NULL;
   AVCodecContext *codec_context = NULL;
   AVFrame *frame = NULL;
@@ -1387,14 +1387,14 @@ static int32_t image_ffmpeg_encode_rgba(
 
   codec = avcodec_find_encoder(codec_id);
   if (codec == NULL) {
-    status = IMAGE_FFMPEG_ERROR_UNSUPPORTED;
+    status = TELOSNEX_FFMPEG_ERROR_UNSUPPORTED;
     goto cleanup;
   }
   codec_context = avcodec_alloc_context3(codec);
   frame = av_frame_alloc();
   packet = av_packet_alloc();
   if (codec_context == NULL || frame == NULL || packet == NULL) {
-    status = IMAGE_FFMPEG_ERROR_OUT_OF_MEMORY;
+    status = TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
     goto cleanup;
   }
 
@@ -1403,7 +1403,7 @@ static int32_t image_ffmpeg_encode_rgba(
   codec_context->time_base = (AVRational){1, 1};
   codec_context->thread_count = 1;
   if (codec_id == AV_CODEC_ID_MJPEG) {
-    codec_context->pix_fmt = jpeg_chroma == IMAGE_FFMPEG_JPEG_CHROMA_444
+    codec_context->pix_fmt = jpeg_chroma == TELOSNEX_FFMPEG_JPEG_CHROMA_444
                                  ? AV_PIX_FMT_YUV444P
                                  : AV_PIX_FMT_YUV420P;
     codec_context->color_range = AVCOL_RANGE_JPEG;
@@ -1424,7 +1424,7 @@ static int32_t image_ffmpeg_encode_rgba(
   }
 
   if (avcodec_open2(codec_context, codec, NULL) < 0) {
-    status = IMAGE_FFMPEG_ERROR_UNSUPPORTED;
+    status = TELOSNEX_FFMPEG_ERROR_UNSUPPORTED;
     goto cleanup;
   }
 
@@ -1435,7 +1435,7 @@ static int32_t image_ffmpeg_encode_rgba(
   frame->quality = codec_context->global_quality;
   frame->pts = 0;
   if (av_frame_get_buffer(frame, 32) < 0) {
-    status = IMAGE_FFMPEG_ERROR_OUT_OF_MEMORY;
+    status = TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
     goto cleanup;
   }
 
@@ -1446,7 +1446,7 @@ static int32_t image_ffmpeg_encode_rgba(
     size_t rgb_stride = (size_t)width * 3u;
     jpeg_rgb = (uint8_t *)malloc(rgb_stride * height);
     if (jpeg_rgb == NULL) {
-      status = IMAGE_FFMPEG_ERROR_OUT_OF_MEMORY;
+      status = TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
       goto cleanup;
     }
     const uint32_t background[3] = {
@@ -1499,14 +1499,14 @@ static int32_t image_ffmpeg_encode_rgba(
 
   encoded = (uint8_t *)malloc((size_t)packet->size);
   if (encoded == NULL) {
-    status = IMAGE_FFMPEG_ERROR_OUT_OF_MEMORY;
+    status = TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
     goto cleanup;
   }
   memcpy(encoded, packet->data, (size_t)packet->size);
   output->data = encoded;
   output->length = (uint32_t)packet->size;
   encoded = NULL;
-  status = IMAGE_FFMPEG_OK;
+  status = TELOSNEX_FFMPEG_OK;
 
 cleanup:
   free(encoded);
@@ -1519,12 +1519,12 @@ cleanup:
 }
 #endif
 
-static int32_t image_ffmpeg_validate_encode_arguments(
+static int32_t telosnex_ffmpeg_validate_encode_arguments(
     const uint8_t *rgba, uint32_t rgba_length, uint32_t width,
     uint32_t height, uint32_t stride, uint32_t option, uint32_t option_min,
-    uint32_t option_max, image_ffmpeg_buffer *output) {
+    uint32_t option_max, telosnex_ffmpeg_buffer *output) {
   const uint64_t max_source_pixels = 100000000;
-  if (output == NULL) return IMAGE_FFMPEG_ERROR_INVALID_ARGUMENT;
+  if (output == NULL) return TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT;
   memset(output, 0, sizeof(*output));
   if (rgba == NULL || width == 0 || height == 0 || width > INT_MAX ||
       height > INT_MAX || stride > INT_MAX ||
@@ -1532,96 +1532,96 @@ static int32_t image_ffmpeg_validate_encode_arguments(
       (uint64_t)width * 4u > stride ||
       (uint64_t)stride * height > rgba_length || option < option_min ||
       option > option_max) {
-    return IMAGE_FFMPEG_ERROR_INVALID_ARGUMENT;
+    return TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT;
   }
-  return IMAGE_FFMPEG_OK;
+  return TELOSNEX_FFMPEG_OK;
 }
 
-IMAGE_FFMPEG_EXPORT int32_t image_ffmpeg_encode_jpeg_rgba(
+TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_encode_jpeg_rgba(
     const uint8_t *rgba, uint32_t rgba_length, uint32_t width,
     uint32_t height, uint32_t stride, uint32_t quality, uint32_t chroma,
-    uint32_t background_argb, image_ffmpeg_buffer *output) {
-  int32_t status = image_ffmpeg_validate_encode_arguments(
+    uint32_t background_argb, telosnex_ffmpeg_buffer *output) {
+  int32_t status = telosnex_ffmpeg_validate_encode_arguments(
       rgba, rgba_length, width, height, stride, quality, 1, 100, output);
-  if (status != IMAGE_FFMPEG_OK) return status;
-  if (chroma > IMAGE_FFMPEG_JPEG_CHROMA_444) {
-    return IMAGE_FFMPEG_ERROR_INVALID_ARGUMENT;
+  if (status != TELOSNEX_FFMPEG_OK) return status;
+  if (chroma > TELOSNEX_FFMPEG_JPEG_CHROMA_444) {
+    return TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT;
   }
-#if defined(IMAGE_FFMPEG_WITH_FFMPEG)
-  image_ffmpeg_prepare_ffmpeg();
-  return image_ffmpeg_encode_rgba(rgba, width, height, stride,
+#if defined(TELOSNEX_FFMPEG_WITH_FFMPEG)
+  telosnex_ffmpeg_prepare_ffmpeg();
+  return telosnex_ffmpeg_encode_rgba(rgba, width, height, stride,
                                  AV_CODEC_ID_MJPEG, quality, chroma,
                                  background_argb, output);
 #else
   (void)background_argb;
-  return IMAGE_FFMPEG_ERROR_FFMPEG_NOT_LINKED;
+  return TELOSNEX_FFMPEG_ERROR_FFMPEG_NOT_LINKED;
 #endif
 }
 
-IMAGE_FFMPEG_EXPORT int32_t image_ffmpeg_encode_png_rgba(
+TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_encode_png_rgba(
     const uint8_t *rgba, uint32_t rgba_length, uint32_t width,
     uint32_t height, uint32_t stride, uint32_t compression_level,
-    image_ffmpeg_buffer *output) {
-  int32_t status = image_ffmpeg_validate_encode_arguments(
+    telosnex_ffmpeg_buffer *output) {
+  int32_t status = telosnex_ffmpeg_validate_encode_arguments(
       rgba, rgba_length, width, height, stride, compression_level, 0, 9,
       output);
-  if (status != IMAGE_FFMPEG_OK) return status;
-#if defined(IMAGE_FFMPEG_WITH_FFMPEG)
-  image_ffmpeg_prepare_ffmpeg();
-  return image_ffmpeg_encode_rgba(rgba, width, height, stride, AV_CODEC_ID_PNG,
+  if (status != TELOSNEX_FFMPEG_OK) return status;
+#if defined(TELOSNEX_FFMPEG_WITH_FFMPEG)
+  telosnex_ffmpeg_prepare_ffmpeg();
+  return telosnex_ffmpeg_encode_rgba(rgba, width, height, stride, AV_CODEC_ID_PNG,
                                  compression_level, 0, 0, output);
 #else
-  return IMAGE_FFMPEG_ERROR_FFMPEG_NOT_LINKED;
+  return TELOSNEX_FFMPEG_ERROR_FFMPEG_NOT_LINKED;
 #endif
 }
 
-#if defined(IMAGE_FFMPEG_WITH_FFMPEG)
-static int32_t image_ffmpeg_orient_rgba(image_ffmpeg_image *image,
+#if defined(TELOSNEX_FFMPEG_WITH_FFMPEG)
+static int32_t telosnex_ffmpeg_orient_rgba(telosnex_ffmpeg_image *image,
                                        uint32_t orientation) {
-  if (orientation == IMAGE_FFMPEG_ORIENTATION_NORMAL) return IMAGE_FFMPEG_OK;
+  if (orientation == TELOSNEX_FFMPEG_ORIENTATION_NORMAL) return TELOSNEX_FFMPEG_OK;
   uint32_t source_width = image->width;
   uint32_t source_height = image->height;
   uint32_t width = orientation >= 5 ? source_height : source_width;
   uint32_t height = orientation >= 5 ? source_width : source_height;
   size_t length = (size_t)width * height * 4u;
   uint8_t *data = (uint8_t *)malloc(length);
-  if (data == NULL) return IMAGE_FFMPEG_ERROR_OUT_OF_MEMORY;
+  if (data == NULL) return TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
   for (uint32_t y = 0; y < height; y++) {
     for (uint32_t x = 0; x < width; x++) {
       uint32_t source_x;
       uint32_t source_y;
       switch (orientation) {
-        case IMAGE_FFMPEG_ORIENTATION_FLIP_HORIZONTAL:
+        case TELOSNEX_FFMPEG_ORIENTATION_FLIP_HORIZONTAL:
           source_x = source_width - 1 - x;
           source_y = y;
           break;
-        case IMAGE_FFMPEG_ORIENTATION_ROTATE_180:
+        case TELOSNEX_FFMPEG_ORIENTATION_ROTATE_180:
           source_x = source_width - 1 - x;
           source_y = source_height - 1 - y;
           break;
-        case IMAGE_FFMPEG_ORIENTATION_FLIP_VERTICAL:
+        case TELOSNEX_FFMPEG_ORIENTATION_FLIP_VERTICAL:
           source_x = x;
           source_y = source_height - 1 - y;
           break;
-        case IMAGE_FFMPEG_ORIENTATION_TRANSPOSE:
+        case TELOSNEX_FFMPEG_ORIENTATION_TRANSPOSE:
           source_x = y;
           source_y = x;
           break;
-        case IMAGE_FFMPEG_ORIENTATION_ROTATE_90:
+        case TELOSNEX_FFMPEG_ORIENTATION_ROTATE_90:
           source_x = y;
           source_y = source_height - 1 - x;
           break;
-        case IMAGE_FFMPEG_ORIENTATION_TRANSVERSE:
+        case TELOSNEX_FFMPEG_ORIENTATION_TRANSVERSE:
           source_x = source_width - 1 - y;
           source_y = source_height - 1 - x;
           break;
-        case IMAGE_FFMPEG_ORIENTATION_ROTATE_270:
+        case TELOSNEX_FFMPEG_ORIENTATION_ROTATE_270:
           source_x = source_width - 1 - y;
           source_y = x;
           break;
         default:
           free(data);
-          return IMAGE_FFMPEG_ERROR_INVALID_ARGUMENT;
+          return TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT;
       }
       memcpy(data + ((size_t)y * width + x) * 4u,
              image->data + (size_t)source_y * image->stride +
@@ -1635,24 +1635,24 @@ static int32_t image_ffmpeg_orient_rgba(image_ffmpeg_image *image,
   image->width = width;
   image->height = height;
   image->stride = width * 4u;
-  return IMAGE_FFMPEG_OK;
+  return TELOSNEX_FFMPEG_OK;
 }
 
-static int32_t image_ffmpeg_crop_rgba(image_ffmpeg_image *image, uint32_t x,
+static int32_t telosnex_ffmpeg_crop_rgba(telosnex_ffmpeg_image *image, uint32_t x,
                                      uint32_t y, uint32_t width,
                                      uint32_t height) {
-  if (width == 0 && height == 0) return IMAGE_FFMPEG_OK;
+  if (width == 0 && height == 0) return TELOSNEX_FFMPEG_OK;
   if (width == 0 || height == 0 || x > image->width || y > image->height ||
       width > image->width - x || height > image->height - y) {
-    return IMAGE_FFMPEG_ERROR_INVALID_ARGUMENT;
+    return TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT;
   }
   if (x == 0 && y == 0 && width == image->width && height == image->height) {
-    return IMAGE_FFMPEG_OK;
+    return TELOSNEX_FFMPEG_OK;
   }
   size_t stride = (size_t)width * 4u;
   size_t length = stride * height;
   uint8_t *data = (uint8_t *)malloc(length);
-  if (data == NULL) return IMAGE_FFMPEG_ERROR_OUT_OF_MEMORY;
+  if (data == NULL) return TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
   for (uint32_t row = 0; row < height; row++) {
     memcpy(data + (size_t)row * stride,
            image->data + (size_t)(y + row) * image->stride + (size_t)x * 4u,
@@ -1664,16 +1664,16 @@ static int32_t image_ffmpeg_crop_rgba(image_ffmpeg_image *image, uint32_t x,
   image->width = width;
   image->height = height;
   image->stride = (uint32_t)stride;
-  return IMAGE_FFMPEG_OK;
+  return TELOSNEX_FFMPEG_OK;
 }
 
-static int32_t image_ffmpeg_fill_rgba(image_ffmpeg_image *image, uint32_t x,
+static int32_t telosnex_ffmpeg_fill_rgba(telosnex_ffmpeg_image *image, uint32_t x,
                                      uint32_t y, uint32_t width,
                                      uint32_t height, uint32_t color_argb) {
-  if (width == 0 && height == 0) return IMAGE_FFMPEG_OK;
+  if (width == 0 && height == 0) return TELOSNEX_FFMPEG_OK;
   if (width == 0 || height == 0 || x > image->width || y > image->height ||
       width > image->width - x || height > image->height - y) {
-    return IMAGE_FFMPEG_ERROR_INVALID_ARGUMENT;
+    return TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT;
   }
   const uint8_t color[4] = {
       (uint8_t)((color_argb >> 16) & 0xffu),
@@ -1688,10 +1688,10 @@ static int32_t image_ffmpeg_fill_rgba(image_ffmpeg_image *image, uint32_t x,
       memcpy(pixel, color, sizeof(color));
     }
   }
-  return IMAGE_FFMPEG_OK;
+  return TELOSNEX_FFMPEG_OK;
 }
 
-static int32_t image_ffmpeg_fit_rgba(image_ffmpeg_image *image,
+static int32_t telosnex_ffmpeg_fit_rgba(telosnex_ffmpeg_image *image,
                                     uint32_t max_width,
                                     uint32_t max_height) {
   uint32_t width = image->width;
@@ -1699,7 +1699,7 @@ static int32_t image_ffmpeg_fit_rgba(image_ffmpeg_image *image,
   uint64_t width_limit = max_width == 0 ? UINT32_MAX : max_width;
   uint64_t height_limit = max_height == 0 ? UINT32_MAX : max_height;
   if ((uint64_t)width <= width_limit && (uint64_t)height <= height_limit) {
-    return IMAGE_FFMPEG_OK;
+    return TELOSNEX_FFMPEG_OK;
   }
   uint32_t destination_width;
   uint32_t destination_height;
@@ -1715,11 +1715,11 @@ static int32_t image_ffmpeg_fit_rgba(image_ffmpeg_image *image,
   if (destination_width == 0) destination_width = 1;
   if (destination_height == 0) destination_height = 1;
   if (destination_width > INT_MAX || destination_height > INT_MAX) {
-    return IMAGE_FFMPEG_ERROR_INVALID_ARGUMENT;
+    return TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT;
   }
   size_t length = (size_t)destination_width * destination_height * 4u;
   uint8_t *data = (uint8_t *)malloc(length);
-  if (data == NULL) return IMAGE_FFMPEG_ERROR_OUT_OF_MEMORY;
+  if (data == NULL) return TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
   uint8_t *destination_data[4] = {data, NULL, NULL, NULL};
   int destination_linesize[4] = {(int)destination_width * 4, 0, 0, 0};
   const uint8_t *source_data[4] = {image->data, NULL, NULL, NULL};
@@ -1733,7 +1733,7 @@ static int32_t image_ffmpeg_fit_rgba(image_ffmpeg_image *image,
           (int)destination_height) {
     sws_freeContext(context);
     free(data);
-    return IMAGE_FFMPEG_ERROR_ENCODE;
+    return TELOSNEX_FFMPEG_ERROR_ENCODE;
   }
   sws_freeContext(context);
   free(image->data);
@@ -1742,40 +1742,40 @@ static int32_t image_ffmpeg_fit_rgba(image_ffmpeg_image *image,
   image->width = destination_width;
   image->height = destination_height;
   image->stride = destination_width * 4u;
-  return IMAGE_FFMPEG_OK;
+  return TELOSNEX_FFMPEG_OK;
 }
 #endif
 
-IMAGE_FFMPEG_EXPORT int32_t image_ffmpeg_transcode_image(
+TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_transcode_image(
     const uint8_t *input, uint32_t input_length,
-    const image_ffmpeg_transcode_options *options,
-    image_ffmpeg_encoded_image *output) {
-  if (output == NULL) return IMAGE_FFMPEG_ERROR_INVALID_ARGUMENT;
+    const telosnex_ffmpeg_transcode_options *options,
+    telosnex_ffmpeg_encoded_image *output) {
+  if (output == NULL) return TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT;
   memset(output, 0, sizeof(*output));
   if (input == NULL || input_length == 0 || options == NULL) {
-    return IMAGE_FFMPEG_ERROR_INVALID_ARGUMENT;
+    return TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT;
   }
-  if ((options->output_format != IMAGE_FFMPEG_IMAGE_FORMAT_JPEG &&
-       options->output_format != IMAGE_FFMPEG_IMAGE_FORMAT_PNG) ||
+  if ((options->output_format != TELOSNEX_FFMPEG_IMAGE_FORMAT_JPEG &&
+       options->output_format != TELOSNEX_FFMPEG_IMAGE_FORMAT_PNG) ||
       options->apply_orientation > 1 ||
       options->passthrough_if_unchanged > 1 ||
       ((options->crop_width == 0) != (options->crop_height == 0)) ||
       ((options->fill_width == 0) != (options->fill_height == 0)) ||
       options->jpeg_quality < 1 || options->jpeg_quality > 100 ||
-      options->jpeg_chroma > IMAGE_FFMPEG_JPEG_CHROMA_444 ||
+      options->jpeg_chroma > TELOSNEX_FFMPEG_JPEG_CHROMA_444 ||
       options->png_compression_level > 9) {
-    return IMAGE_FFMPEG_ERROR_INVALID_ARGUMENT;
+    return TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT;
   }
-#if defined(IMAGE_FFMPEG_WITH_FFMPEG)
+#if defined(TELOSNEX_FFMPEG_WITH_FFMPEG)
   int32_t status;
-  image_ffmpeg_image_info info;
-  image_ffmpeg_image decoded;
-  image_ffmpeg_buffer encoded;
+  telosnex_ffmpeg_image_info info;
+  telosnex_ffmpeg_image decoded;
+  telosnex_ffmpeg_buffer encoded;
   memset(&decoded, 0, sizeof(decoded));
   memset(&encoded, 0, sizeof(encoded));
 
-  status = image_ffmpeg_probe_image(input, input_length, &info);
-  if (status != IMAGE_FFMPEG_OK) goto cleanup;
+  status = telosnex_ffmpeg_probe_image(input, input_length, &info);
+  if (status != TELOSNEX_FFMPEG_OK) goto cleanup;
   uint32_t source_width =
       options->apply_orientation ? info.display_width : info.width;
   uint32_t source_height =
@@ -1787,12 +1787,12 @@ IMAGE_FFMPEG_EXPORT int32_t image_ffmpeg_transcode_image(
       (options->max_height == 0 || source_height <= options->max_height);
   int orientation_unchanged =
       !options->apply_orientation ||
-      info.orientation == IMAGE_FFMPEG_ORIENTATION_NORMAL;
+      info.orientation == TELOSNEX_FFMPEG_ORIENTATION_NORMAL;
   if (options->passthrough_if_unchanged && no_crop && no_fill && no_resize &&
       orientation_unchanged && info.format == options->output_format) {
     uint8_t *copy = (uint8_t *)malloc(input_length);
     if (copy == NULL) {
-      status = IMAGE_FFMPEG_ERROR_OUT_OF_MEMORY;
+      status = TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
       goto cleanup;
     }
     memcpy(copy, input, input_length);
@@ -1801,39 +1801,39 @@ IMAGE_FFMPEG_EXPORT int32_t image_ffmpeg_transcode_image(
     output->width = info.width;
     output->height = info.height;
     output->format = info.format;
-    status = IMAGE_FFMPEG_OK;
+    status = TELOSNEX_FFMPEG_OK;
     goto cleanup;
   }
 
-  status = image_ffmpeg_decode_image_rgba(input, input_length, 0, 0, &decoded);
-  if (status != IMAGE_FFMPEG_OK) goto cleanup;
+  status = telosnex_ffmpeg_decode_image_rgba(input, input_length, 0, 0, &decoded);
+  if (status != TELOSNEX_FFMPEG_OK) goto cleanup;
   if (options->apply_orientation) {
-    status = image_ffmpeg_orient_rgba(&decoded, info.orientation);
-    if (status != IMAGE_FFMPEG_OK) goto cleanup;
+    status = telosnex_ffmpeg_orient_rgba(&decoded, info.orientation);
+    if (status != TELOSNEX_FFMPEG_OK) goto cleanup;
   }
-  status = image_ffmpeg_fill_rgba(
+  status = telosnex_ffmpeg_fill_rgba(
       &decoded, options->fill_x, options->fill_y, options->fill_width,
       options->fill_height, options->fill_argb);
-  if (status != IMAGE_FFMPEG_OK) goto cleanup;
-  status = image_ffmpeg_crop_rgba(
+  if (status != TELOSNEX_FFMPEG_OK) goto cleanup;
+  status = telosnex_ffmpeg_crop_rgba(
       &decoded, options->crop_x, options->crop_y, options->crop_width,
       options->crop_height);
-  if (status != IMAGE_FFMPEG_OK) goto cleanup;
-  status = image_ffmpeg_fit_rgba(&decoded, options->max_width,
+  if (status != TELOSNEX_FFMPEG_OK) goto cleanup;
+  status = telosnex_ffmpeg_fit_rgba(&decoded, options->max_width,
                                 options->max_height);
-  if (status != IMAGE_FFMPEG_OK) goto cleanup;
+  if (status != TELOSNEX_FFMPEG_OK) goto cleanup;
 
-  if (options->output_format == IMAGE_FFMPEG_IMAGE_FORMAT_JPEG) {
-    status = image_ffmpeg_encode_jpeg_rgba(
+  if (options->output_format == TELOSNEX_FFMPEG_IMAGE_FORMAT_JPEG) {
+    status = telosnex_ffmpeg_encode_jpeg_rgba(
         decoded.data, decoded.length, decoded.width, decoded.height,
         decoded.stride, options->jpeg_quality, options->jpeg_chroma,
         options->jpeg_background_argb, &encoded);
   } else {
-    status = image_ffmpeg_encode_png_rgba(
+    status = telosnex_ffmpeg_encode_png_rgba(
         decoded.data, decoded.length, decoded.width, decoded.height,
         decoded.stride, options->png_compression_level, &encoded);
   }
-  if (status != IMAGE_FFMPEG_OK) goto cleanup;
+  if (status != TELOSNEX_FFMPEG_OK) goto cleanup;
   output->data = encoded.data;
   output->length = encoded.length;
   output->width = decoded.width;
@@ -1841,24 +1841,24 @@ IMAGE_FFMPEG_EXPORT int32_t image_ffmpeg_transcode_image(
   output->format = options->output_format;
   encoded.data = NULL;
   encoded.length = 0;
-  status = IMAGE_FFMPEG_OK;
+  status = TELOSNEX_FFMPEG_OK;
 
 cleanup:
-  image_ffmpeg_buffer_release(&encoded);
-  image_ffmpeg_image_release(&decoded);
+  telosnex_ffmpeg_buffer_release(&encoded);
+  telosnex_ffmpeg_image_release(&decoded);
   return status;
 #else
-  return IMAGE_FFMPEG_ERROR_FFMPEG_NOT_LINKED;
+  return TELOSNEX_FFMPEG_ERROR_FFMPEG_NOT_LINKED;
 #endif
 }
 
-IMAGE_FFMPEG_EXPORT int32_t image_ffmpeg_scale_rgba(
+TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_scale_rgba(
     const uint8_t *rgba, uint32_t rgba_length, uint32_t width,
     uint32_t height, uint32_t stride, uint32_t crop_x, uint32_t crop_y,
     uint32_t crop_width, uint32_t crop_height, uint32_t output_width,
-    uint32_t output_height, uint32_t filter, image_ffmpeg_image *output) {
+    uint32_t output_height, uint32_t filter, telosnex_ffmpeg_image *output) {
   const uint64_t max_pixels = 100000000;
-  if (output == NULL) return IMAGE_FFMPEG_ERROR_INVALID_ARGUMENT;
+  if (output == NULL) return TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT;
   memset(output, 0, sizeof(*output));
   if (rgba == NULL || width == 0 || height == 0 || width > INT_MAX ||
       height > INT_MAX || stride > INT_MAX ||
@@ -1868,25 +1868,25 @@ IMAGE_FFMPEG_EXPORT int32_t image_ffmpeg_scale_rgba(
       output_height == 0 || output_width > INT_MAX / 4 ||
       output_height > INT_MAX ||
       (uint64_t)output_width * output_height > max_pixels ||
-      filter > IMAGE_FFMPEG_SCALE_FILTER_LANCZOS) {
-    return IMAGE_FFMPEG_ERROR_INVALID_ARGUMENT;
+      filter > TELOSNEX_FFMPEG_SCALE_FILTER_LANCZOS) {
+    return TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT;
   }
   if (crop_width == 0 && crop_height == 0) {
-    if (crop_x != 0 || crop_y != 0) return IMAGE_FFMPEG_ERROR_INVALID_ARGUMENT;
+    if (crop_x != 0 || crop_y != 0) return TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT;
     crop_width = width;
     crop_height = height;
   }
   if (crop_width == 0 || crop_height == 0 || crop_x > width ||
       crop_y > height || crop_width > width - crop_x ||
       crop_height > height - crop_y) {
-    return IMAGE_FFMPEG_ERROR_INVALID_ARGUMENT;
+    return TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT;
   }
-#if defined(IMAGE_FFMPEG_WITH_FFMPEG)
-  image_ffmpeg_prepare_ffmpeg();
+#if defined(TELOSNEX_FFMPEG_WITH_FFMPEG)
+  telosnex_ffmpeg_prepare_ffmpeg();
   size_t output_stride = (size_t)output_width * 4u;
   size_t length = output_stride * output_height;
   uint8_t *data = (uint8_t *)malloc(length);
-  if (data == NULL) return IMAGE_FFMPEG_ERROR_OUT_OF_MEMORY;
+  if (data == NULL) return TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
   const uint8_t *origin =
       rgba + (size_t)crop_y * stride + (size_t)crop_x * 4u;
   if (crop_width == output_width && crop_height == output_height) {
@@ -1914,7 +1914,7 @@ IMAGE_FFMPEG_EXPORT int32_t image_ffmpeg_scale_rgba(
             (int)output_height) {
       sws_freeContext(context);
       free(data);
-      return IMAGE_FFMPEG_ERROR_UNSUPPORTED;
+      return TELOSNEX_FFMPEG_ERROR_UNSUPPORTED;
     }
     sws_freeContext(context);
   }
@@ -1923,52 +1923,52 @@ IMAGE_FFMPEG_EXPORT int32_t image_ffmpeg_scale_rgba(
   output->width = output_width;
   output->height = output_height;
   output->stride = (uint32_t)output_stride;
-  output->pixel_format = IMAGE_FFMPEG_PIXEL_FORMAT_RGBA8888;
-  return IMAGE_FFMPEG_OK;
+  output->pixel_format = TELOSNEX_FFMPEG_PIXEL_FORMAT_RGBA8888;
+  return TELOSNEX_FFMPEG_OK;
 #else
-  return IMAGE_FFMPEG_ERROR_FFMPEG_NOT_LINKED;
+  return TELOSNEX_FFMPEG_ERROR_FFMPEG_NOT_LINKED;
 #endif
 }
 
-IMAGE_FFMPEG_EXPORT void image_ffmpeg_image_release(image_ffmpeg_image *image) {
+TELOSNEX_FFMPEG_EXPORT void telosnex_ffmpeg_image_release(telosnex_ffmpeg_image *image) {
   if (image == NULL) return;
   free(image->data);
   memset(image, 0, sizeof(*image));
 }
 
-IMAGE_FFMPEG_EXPORT void image_ffmpeg_buffer_release(
-    image_ffmpeg_buffer *buffer) {
+TELOSNEX_FFMPEG_EXPORT void telosnex_ffmpeg_buffer_release(
+    telosnex_ffmpeg_buffer *buffer) {
   if (buffer == NULL) return;
   free(buffer->data);
   memset(buffer, 0, sizeof(*buffer));
 }
 
-IMAGE_FFMPEG_EXPORT void image_ffmpeg_encoded_image_release(
-    image_ffmpeg_encoded_image *image) {
+TELOSNEX_FFMPEG_EXPORT void telosnex_ffmpeg_encoded_image_release(
+    telosnex_ffmpeg_encoded_image *image) {
   if (image == NULL) return;
   free(image->data);
   memset(image, 0, sizeof(*image));
 }
 
-IMAGE_FFMPEG_EXPORT const char *image_ffmpeg_error_message(int32_t status) {
+TELOSNEX_FFMPEG_EXPORT const char *telosnex_ffmpeg_error_message(int32_t status) {
   switch (status) {
-    case IMAGE_FFMPEG_OK:
+    case TELOSNEX_FFMPEG_OK:
       return "success";
-    case IMAGE_FFMPEG_ERROR_INVALID_ARGUMENT:
+    case TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT:
       return "invalid argument";
-    case IMAGE_FFMPEG_ERROR_FFMPEG_NOT_LINKED:
+    case TELOSNEX_FFMPEG_ERROR_FFMPEG_NOT_LINKED:
       return "FFmpeg is not linked into this build";
-    case IMAGE_FFMPEG_ERROR_DECODE:
+    case TELOSNEX_FFMPEG_ERROR_DECODE:
       return "recognized image data could not be decoded";
-    case IMAGE_FFMPEG_ERROR_OUT_OF_MEMORY:
+    case TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY:
       return "out of memory";
-    case IMAGE_FFMPEG_ERROR_UNSUPPORTED:
+    case TELOSNEX_FFMPEG_ERROR_UNSUPPORTED:
       return "image format or dimensions are unsupported by this build";
-    case IMAGE_FFMPEG_ERROR_NOT_IMAGE:
+    case TELOSNEX_FFMPEG_ERROR_NOT_IMAGE:
       return "input is not a recognized image";
-    case IMAGE_FFMPEG_ERROR_ENCODE:
+    case TELOSNEX_FFMPEG_ERROR_ENCODE:
       return "RGBA pixels could not be encoded";
     default:
-      return "unknown image_ffmpeg error";
+      return "unknown telosnex_ffmpeg error";
   }
 }

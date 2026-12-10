@@ -4,7 +4,7 @@ library;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:image_ffmpeg/image_ffmpeg.dart';
+import 'package:telosnex_ffmpeg/telosnex_ffmpeg.dart';
 import 'package:test/test.dart';
 
 import 'support/browser_pixel_matcher.dart';
@@ -37,12 +37,12 @@ const _orientationBySuffix = {
 
 void main() {
   setUpAll(() async {
-    ImageFfmpegWeb.workerUri = servedWorkerUri;
-    if (!(await ImageFfmpeg.capabilities).canDecodeImage) {
+    TelosnexFfmpegWeb.workerUri = servedWorkerUri;
+    if (!(await TelosnexFfmpeg.capabilities).canDecodeImage) {
       throw StateError('The browser corpus requires the bundled Wasm build.');
     }
   });
-  tearDownAll(() => ImageFfmpegWeb.workerUri = null);
+  tearDownAll(() => TelosnexFfmpegWeb.workerUri = null);
 
   group('browser corpus integrity', () {
     test('generated fixture counts match the native corpus', () {
@@ -62,7 +62,7 @@ void main() {
     for (final path in imageCorpusJpegFixtures) {
       test(path, () async {
         final bytes = await _fetchCorpusSource(path);
-        final info = await ImageFfmpeg.probeImage(bytes);
+        final info = await TelosnexFfmpeg.probeImage(bytes);
         expect(info.format, ImageFormat.jpeg);
         expect(info.width, greaterThan(0));
         expect(info.height, greaterThan(0));
@@ -80,7 +80,7 @@ void main() {
           ), swapsAxes ? (info.height, info.width) : (info.width, info.height));
         }
 
-        final decoded = await ImageFfmpeg.decodeImage(bytes);
+        final decoded = await TelosnexFfmpeg.decodeImage(bytes);
         _expectValidRgba(decoded, width: info.width, height: info.height);
       });
     }
@@ -126,7 +126,7 @@ void main() {
         final bytes = await _fetchCorpusSource(path);
         if (_tiffKnownGaps.contains(_basename(path))) {
           await expectLater(
-            ImageFfmpeg.probeImage(bytes),
+            TelosnexFfmpeg.probeImage(bytes),
             throwsA(
               isA<FfmpegException>().having(
                 (error) => error.status,
@@ -137,9 +137,9 @@ void main() {
           );
           return;
         }
-        final info = await ImageFfmpeg.probeImage(bytes);
+        final info = await TelosnexFfmpeg.probeImage(bytes);
         expect(info.format, ImageFormat.tiff);
-        final decoded = await ImageFfmpeg.decodeImage(bytes);
+        final decoded = await TelosnexFfmpeg.decodeImage(bytes);
         _expectValidRgba(decoded, width: info.width, height: info.height);
       });
     }
@@ -258,7 +258,7 @@ void main() {
       ),
     ]) {
       test(comparison.name, () async {
-        final actual = await ImageFfmpeg.decodeImage(
+        final actual = await TelosnexFfmpeg.decodeImage(
           await _fetchCorpusSource(comparison.source),
         );
         compareRgbaToPng(
@@ -282,7 +282,7 @@ void main() {
       'testprog.jpg',
     ]) {
       test(name, () async {
-        final actual = await ImageFfmpeg.decodeImage(
+        final actual = await TelosnexFfmpeg.decodeImage(
           await _fetchCorpusSource('jpg/$name'),
         );
         compareRgbaToPng(
@@ -314,7 +314,7 @@ void main() {
   group('curated format corpus', () {
     for (final imageCase in _formatCases) {
       test('${imageCase.name}: probe metadata', () async {
-        final info = await ImageFfmpeg.probeImage(
+        final info = await TelosnexFfmpeg.probeImage(
           await _fetchFormatSource(imageCase.source),
         );
         expect(info.format, imageCase.format);
@@ -329,7 +329,7 @@ void main() {
       });
 
       test('${imageCase.name}: full decode matches visual golden', () async {
-        final decoded = await ImageFfmpeg.decodeImage(
+        final decoded = await TelosnexFfmpeg.decodeImage(
           await _fetchFormatSource(imageCase.source),
         );
         _expectValidRgba(
@@ -350,7 +350,7 @@ void main() {
 
       test('${imageCase.name}: fit-within scaling geometry', () async {
         final bytes = await _fetchFormatSource(imageCase.source);
-        final boxed = await ImageFfmpeg.decodeImage(
+        final boxed = await TelosnexFfmpeg.decodeImage(
           bytes,
           maxWidth: 96,
           maxHeight: 96,
@@ -361,13 +361,13 @@ void main() {
         ), _fitWithin(imageCase.width, imageCase.height, 96, 96));
         expect(boxed.stride, boxed.width * 4);
 
-        final widthOnly = await ImageFfmpeg.decodeImage(bytes, maxWidth: 96);
+        final widthOnly = await TelosnexFfmpeg.decodeImage(bytes, maxWidth: 96);
         expect((
           widthOnly.width,
           widthOnly.height,
         ), _fitWithin(imageCase.width, imageCase.height, 96, 0));
 
-        final noUpscale = await ImageFfmpeg.decodeImage(
+        final noUpscale = await TelosnexFfmpeg.decodeImage(
           bytes,
           maxWidth: imageCase.width * 2,
           maxHeight: imageCase.height * 2,
@@ -383,9 +383,9 @@ void main() {
 
 Future<void> _expectProbeAndDecode(String path, ImageFormat format) async {
   final bytes = await _fetchCorpusSource(path);
-  final info = await ImageFfmpeg.probeImage(bytes);
+  final info = await TelosnexFfmpeg.probeImage(bytes);
   expect(info.format, format);
-  final decoded = await ImageFfmpeg.decodeImage(bytes);
+  final decoded = await TelosnexFfmpeg.decodeImage(bytes);
   _expectValidRgba(decoded, width: info.width, height: info.height);
 }
 
@@ -400,7 +400,7 @@ void _expectValidRgba(RgbaImage decoded, {int? width, int? height}) {
 
 Future<void> _probeWithoutCrashing(Uint8List source) async {
   try {
-    final info = await ImageFfmpeg.probeImage(source);
+    final info = await TelosnexFfmpeg.probeImage(source);
     expect(info.width, greaterThan(0));
     expect(info.height, greaterThan(0));
   } on FfmpegException catch (error) {
@@ -410,7 +410,7 @@ Future<void> _probeWithoutCrashing(Uint8List source) async {
 
 Future<void> _decodeWithoutCrashing(Uint8List source) async {
   try {
-    _expectValidRgba(await ImageFfmpeg.decodeImage(source));
+    _expectValidRgba(await TelosnexFfmpeg.decodeImage(source));
   } on FfmpegException catch (error) {
     expect(error.status, isNegative);
   }
@@ -422,7 +422,7 @@ Future<void> _compareCorpusReference({
   required int maxChannelDelta,
   required double maxMeanChannelDelta,
 }) async {
-  final actual = await ImageFfmpeg.decodeImage(
+  final actual = await TelosnexFfmpeg.decodeImage(
     await _fetchCorpusSource(sourcePath),
   );
   compareRgbaToPng(

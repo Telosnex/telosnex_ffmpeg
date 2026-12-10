@@ -1,12 +1,12 @@
-# Publishes image_ffmpeg to pub.dev from a release tag
-# (pub-image_ffmpeg-v1.2.3), with telosnex_ci_tools' pub_publish.yml. On pub.dev,
+# Publishes telosnex_ffmpeg to pub.dev from a release tag
+# (pub-telosnex_ffmpeg-v1.2.3), with telosnex_ci_tools' pub_publish.yml. On pub.dev,
 # the package's Admin page allows automated publishing from this repository:
-# tag pattern pub-image_ffmpeg-v{{version}}, environment pub.dev.
+# tag pattern pub-telosnex_ffmpeg-v{{version}}, environment pub.dev.
 name: Pub publish
 
 on:
   push:
-    tags: ['pub-image_ffmpeg-v[0-9]+.[0-9]+.[0-9]+*']
+    tags: ['pub-telosnex_ffmpeg-v[0-9]+.[0-9]+.[0-9]+*']
 
 permissions:
   contents: read

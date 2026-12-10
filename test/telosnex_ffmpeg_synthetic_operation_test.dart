@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:image_ffmpeg/image_ffmpeg.dart';
+import 'package:telosnex_ffmpeg/telosnex_ffmpeg.dart';
 import 'package:test/test.dart';
 
 import '../tool/support/synthetic_operation_corpus.dart';
@@ -14,7 +14,7 @@ void main() {
   late SyntheticSource portrait;
 
   setUpAll(() async {
-    final capabilities = await ImageFfmpeg.capabilities;
+    final capabilities = await TelosnexFfmpeg.capabilities;
     if (!capabilities.canDecodeImage) {
       throw StateError('Synthetic operation corpus requires FFmpeg.');
     }
@@ -40,7 +40,7 @@ void main() {
         height: entry.height,
         seed: entry.seed,
       );
-      final decoded = await ImageFfmpeg.decodeImage(source.png);
+      final decoded = await TelosnexFfmpeg.decodeImage(source.png);
       _expectRgba(decoded, source.rgba, entry.width, entry.height, entry.id);
     }
   });
@@ -51,10 +51,10 @@ void main() {
       (id: 'v1/encode-padding-13', padding: 13),
       (id: 'v1/encode-padding-29', padding: 29),
     ]) {
-      final png = await ImageFfmpeg.encodePng(
+      final png = await TelosnexFfmpeg.encodePng(
         paddedRgba(landscape, entry.padding),
       );
-      final decoded = await ImageFfmpeg.decodeImage(png);
+      final decoded = await TelosnexFfmpeg.decodeImage(png);
       _expectRgba(
         decoded,
         landscape.rgba,
@@ -84,13 +84,13 @@ void main() {
         crop: const ImageCrop(x: 2, y: 3, width: 11, height: 7),
       ),
     ]) {
-      final encoded = await ImageFfmpeg.transcodeImage(
+      final encoded = await TelosnexFfmpeg.transcodeImage(
         landscape.png,
         output: const ImageOutput.png(compressionLevel: 6),
         applyOrientation: false,
         crop: entry.crop,
       );
-      final decoded = await ImageFfmpeg.decodeImage(encoded.bytes);
+      final decoded = await TelosnexFfmpeg.decodeImage(encoded.bytes);
       _expectRgba(
         decoded,
         cropRgba(landscape, entry.crop),
@@ -144,12 +144,12 @@ void main() {
         ),
       ),
     ]) {
-      final encoded = await ImageFfmpeg.fillRectangle(
+      final encoded = await TelosnexFfmpeg.fillRectangle(
         landscape.png,
         rectangle: entry.fill,
         output: const ImageOutput.png(compressionLevel: 6),
       );
-      final decoded = await ImageFfmpeg.decodeImage(encoded.bytes);
+      final decoded = await TelosnexFfmpeg.decodeImage(encoded.bytes);
       _expectRgba(
         decoded,
         fillRgba(landscape, entry.fill),
@@ -183,7 +183,7 @@ void main() {
         mode: BoxAverageAlphaMode.opaqueOnly,
       ),
     ]) {
-      final actual = await ImageFfmpeg.decodeImageBoxAverage(
+      final actual = await TelosnexFfmpeg.decodeImageBoxAverage(
         entry.source.png,
         maxDimension: 7,
         alphaMode: entry.mode,
@@ -200,7 +200,7 @@ void main() {
   });
 
   test('unchanged PNG passthrough is byte-identical', () async {
-    final result = await ImageFfmpeg.transcodeImage(
+    final result = await TelosnexFfmpeg.transcodeImage(
       landscape.png,
       output: const ImageOutput.png(),
       passthroughIfUnchanged: true,
@@ -210,7 +210,7 @@ void main() {
   });
 
   test('compound crop-fit rounding is deterministic', () async {
-    Future<EncodedImage> run() => ImageFfmpeg.transcodeImage(
+    Future<EncodedImage> run() => TelosnexFfmpeg.transcodeImage(
       landscape.png,
       output: const ImageOutput.png(compressionLevel: 6),
       applyOrientation: false,
@@ -227,7 +227,7 @@ void main() {
       reason: 'v1/crop-fit-prime-rounding',
     );
     expect(first.bytes, second.bytes, reason: 'v1/crop-fit-prime-rounding');
-    final decoded = await ImageFfmpeg.decodeImage(first.bytes);
+    final decoded = await TelosnexFfmpeg.decodeImage(first.bytes);
     expect((decoded.width, decoded.height), (9, 7));
   });
 
@@ -243,7 +243,7 @@ void main() {
         bytes[offset + 2] = 190;
         bytes[offset + 3] = 0;
       }
-      final jpeg = await ImageFfmpeg.encodeJpeg(
+      final jpeg = await TelosnexFfmpeg.encodeJpeg(
         RgbaImage(
           width: width,
           height: height,
@@ -254,7 +254,7 @@ void main() {
         chroma: JpegChroma.yuv444,
         backgroundColor: 0xff102030,
       );
-      final decoded = await ImageFfmpeg.decodeImage(jpeg);
+      final decoded = await TelosnexFfmpeg.decodeImage(jpeg);
       for (var offset = 0; offset < decoded.bytes.length; offset += 4) {
         expect(decoded.bytes[offset], closeTo(0x10, 3));
         expect(decoded.bytes[offset + 1], closeTo(0x20, 3));
@@ -277,25 +277,25 @@ void main() {
       26,
       10,
     ]);
-    await _expectStatus(ImageFfmpeg.probeImage(random), -6, 'random/probe');
-    await _expectStatus(ImageFfmpeg.decodeImage(random), -6, 'random/decode');
+    await _expectStatus(TelosnexFfmpeg.probeImage(random), -6, 'random/probe');
+    await _expectStatus(TelosnexFfmpeg.decodeImage(random), -6, 'random/decode');
     await _expectStatus(
-      ImageFfmpeg.probeImage(malformedIco),
+      TelosnexFfmpeg.probeImage(malformedIco),
       -3,
       'malformed-ico/probe',
     );
     await _expectStatus(
-      ImageFfmpeg.decodeImage(malformedIco),
+      TelosnexFfmpeg.decodeImage(malformedIco),
       -3,
       'malformed-ico/decode',
     );
     await _expectStatus(
-      ImageFfmpeg.probeImage(truncatedPng),
+      TelosnexFfmpeg.probeImage(truncatedPng),
       -5,
       'truncated-png/probe',
     );
     await _expectStatus(
-      ImageFfmpeg.decodeImage(truncatedPng),
+      TelosnexFfmpeg.decodeImage(truncatedPng),
       -3,
       'truncated-png/decode',
     );

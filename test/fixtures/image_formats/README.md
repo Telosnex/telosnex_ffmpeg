@@ -1,7 +1,7 @@
 # Image format fixtures
 
 This corpus was bootstrapped from Telosnex's
-`test/assets/image_formats` format/golden suite so `image_ffmpeg` remains
+`test/assets/image_formats` format/golden suite so `telosnex_ffmpeg` remains
 independently testable. It covers JPEG, PNG/APNG, GIF, BMP, TIFF, ICO, WebP,
 PSD, and AVIF.
 
@@ -16,7 +16,7 @@ but do not advertise a total frame count.
 
 Goldens are lossless PNG containers around expected RGBA results. The animated
 WebP golden was independently decoded from frame zero with ImageMagick 7.1.1-47
-and exactly matches `image_ffmpeg`; the remaining goldens establish the
+and exactly matches `telosnex_ffmpeg`; the remaining goldens establish the
 reviewed package regression contract. They are deliberately viewable in
 ordinary image tools. Tests compare premultiplied
 RGBA values, so invisible RGB beneath zero alpha does not cause false failures.

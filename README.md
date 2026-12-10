@@ -1,10 +1,10 @@
-# image_ffmpeg
+# telosnex_ffmpeg
 
 A cross-platform image codec built on a reduced, pinned FFmpeg distribution
 behind one Dart API:
 
 ```text
-                         src/image_ffmpeg.h
+                         src/telosnex_ffmpeg.h
                                 │
               ┌─────────────────┴─────────────────┐
               │                                   │
@@ -26,29 +26,29 @@ thread in a module Worker.
 ## API
 
 ```dart
-print(await ImageFfmpeg.capabilities);
+print(await TelosnexFfmpeg.capabilities);
 
-final info = await ImageFfmpeg.probeImage(arbitraryBytes);
+final info = await TelosnexFfmpeg.probeImage(arbitraryBytes);
 
-final image = await ImageFfmpeg.decodeImage(
+final image = await TelosnexFfmpeg.decodeImage(
   arbitraryBytes,
   maxWidth: 96,
   maxHeight: 96,
 );
-final paletteSource = await ImageFfmpeg.decodeImageBoxAverage(
+final paletteSource = await TelosnexFfmpeg.decodeImageBoxAverage(
   arbitraryBytes,
   maxDimension: 96,
   alphaMode: BoxAverageAlphaMode.opaqueOnly,
 );
-final jpeg = await ImageFfmpeg.encodeJpeg(
+final jpeg = await TelosnexFfmpeg.encodeJpeg(
   image,
   quality: 90,
   chroma: JpegChroma.yuv444,
 );
-final png = await ImageFfmpeg.encodePng(image, compressionLevel: 9);
+final png = await TelosnexFfmpeg.encodePng(image, compressionLevel: 9);
 
 // Crop RGBA pixels and scale them to an exact size.
-final scaled = await ImageFfmpeg.scaleImage(
+final scaled = await TelosnexFfmpeg.scaleImage(
   image,
   crop: const ImageCrop(x: 0, y: 40, width: 640, height: 960),
   width: 320,
@@ -57,7 +57,7 @@ final scaled = await ImageFfmpeg.scaleImage(
 );
 
 // Keep the decoded RGBA intermediate inside native/Wasm memory.
-final thumbnail = await ImageFfmpeg.transcodeImage(
+final thumbnail = await TelosnexFfmpeg.transcodeImage(
   arbitraryBytes,
   output: const ImageOutput.jpeg(
     quality: 80,
@@ -70,7 +70,7 @@ final thumbnail = await ImageFfmpeg.transcodeImage(
 );
 
 // Decode, redact/mask, and encode without transferring full RGBA to Dart.
-final redacted = await ImageFfmpeg.fillRectangle(
+final redacted = await TelosnexFfmpeg.fillRectangle(
   screenshotBytes,
   rectangle: const ImageFillRect(
     x: 120,
@@ -89,17 +89,17 @@ Wasm pool for the page lifetime. Callers do not load or dispose codec handles.
 
 ## Why a shim instead of generated FFmpeg bindings?
 
-`src/image_ffmpeg.h` is a small, stable, fixed-width C ABI. It hides `AVFrame`,
+`src/telosnex_ffmpeg.h` is a small, stable, fixed-width C ABI. It hides `AVFrame`,
 `AVPacket`, allocator ownership, pixel-format negotiation, and FFmpeg version
 differences. The same operation is exported natively and from Wasm:
 
 ```c
-int32_t image_ffmpeg_decode_image_rgba(
+int32_t telosnex_ffmpeg_decode_image_rgba(
     const uint8_t *input,
     uint32_t input_length,
     uint32_t max_width,
     uint32_t max_height,
-    image_ffmpeg_image *output);
+    telosnex_ffmpeg_image *output);
 ```
 
 One coarse decode call performs format probing, first-frame decode, fit-within
@@ -164,7 +164,7 @@ requested. AVIF grids and ICC color management are not currently applied.
 Flutter web apps need no manual setup: the package declares its Worker,
 JavaScript adapter, Emscripten module, and Wasm binary as package assets.
 `flutter build web` places them under
-`assets/packages/image_ffmpeg/web/`, and the first `ImageFfmpeg` operation
+`assets/packages/telosnex_ffmpeg/web/`, and the first `TelosnexFfmpeg` operation
 resolves that path against the document base URI. This works with a non-root
 Flutter `--base-href` as well as at `/`.
 
@@ -172,8 +172,8 @@ Plain Dart browser applications must serve the four sibling files from
 `lib/web/` and configure their URL before the first operation:
 
 ```dart
-ImageFfmpegWeb.workerUri = Uri.parse('/vendor/image_ffmpeg/image_ffmpeg_worker.mjs');
-final info = await ImageFfmpeg.probeImage(bytes);
+TelosnexFfmpegWeb.workerUri = Uri.parse('/vendor/telosnex_ffmpeg/telosnex_ffmpeg_worker.mjs');
+final info = await TelosnexFfmpeg.probeImage(bytes);
 ```
 
 Keep all four files together because the module Worker imports the loader and
@@ -211,7 +211,7 @@ with `tool/build_native_artifact.sh`. The user define `native_build` (`auto`,
 ```yaml
 hooks:
   user_defines:
-    image_ffmpeg:
+    telosnex_ffmpeg:
       native_build: source
 ```
 
@@ -234,14 +234,14 @@ checks, and reproduction commands are in
   and runs decode on a helper isolate.
 - `lib/src/backend/backend_web.dart`: Worker client selected with a conditional
   import, including request routing, error mapping, and transferable buffers.
-- `lib/web/image_ffmpeg_loader.mjs`: Emscripten linear-memory adapter for the
+- `lib/web/telosnex_ffmpeg_loader.mjs`: Emscripten linear-memory adapter for the
   same C ABI.
-- `lib/web/image_ffmpeg_worker.mjs`: request/response Worker protocol with
+- `lib/web/telosnex_ffmpeg_worker.mjs`: request/response Worker protocol with
   transferable input and output buffers.
-- `lib/web/image_ffmpeg_module.{mjs,wasm}`: generated browser runtime. The
+- `lib/web/telosnex_ffmpeg_module.{mjs,wasm}`: generated browser runtime. The
   release workflow builds it, `native_artifacts/web.json` pins it, and in a
   Flutter web build the package hook installs the four web files in
-  `web/kiln/image_ffmpeg/` of the app (kiln ADR 002).
+  `web/kiln/telosnex_ffmpeg/` of the app (kiln ADR 002).
 - `tool/kiln/build_web.dart`: builds libaom, FFmpeg, and the C shim to Wasm with
   Emscripten 5.0.0.
 - `tool/verify_artifacts.dart`: verifies exact source/profile pins.
@@ -265,7 +265,7 @@ tool/test_all.sh
 
 The authoritative gate includes analysis, source/artifact verification, native
 and browser fixture suites, deterministic operation recipes, macOS library
-execution, and ASan/UBSan. Set `IMAGE_FFMPEG_FULL_RUNTIME_MATRIX=1` to
+execution, and ASan/UBSan. Set `TELOSNEX_FFMPEG_FULL_RUNTIME_MATRIX=1` to
 additionally execute the iOS, Android, Linux, and Windows libraries. The
 runtime scripts test `build/native_artifacts/<target>/`: a local build, or
 else the released file that `dart run tool/prebuilt_artifacts.dart <target>`
@@ -313,8 +313,8 @@ Build the reduced single-threaded FFmpeg WebAssembly libraries and module after
 activating Emscripten:
 
 ```bash
-dart run tool/kiln/build_web.dart --out /tmp/image_ffmpeg_web
-dart run kiln:web install-dev --from /tmp/image_ffmpeg_web
+dart run tool/kiln/build_web.dart --out /tmp/telosnex_ffmpeg_web
+dart run kiln:web install-dev --from /tmp/telosnex_ffmpeg_web
 node benchmark/benchmark_wallpaper_wasm.mjs [optional/input.jpg]
 ```
 

@@ -1,13 +1,13 @@
 import 'dart:typed_data';
 
-import 'package:image_ffmpeg/image_ffmpeg.dart';
+import 'package:telosnex_ffmpeg/telosnex_ffmpeg.dart';
 import 'package:test/test.dart';
 
 import '_image_corpus_support.dart';
 
 void main() {
   setUpAll(() async {
-    if (!(await ImageFfmpeg.capabilities).canDecodeImage) {
+    if (!(await TelosnexFfmpeg.capabilities).canDecodeImage) {
       throw StateError('The malformed corpus requires a linked FFmpeg build.');
     }
   });
@@ -32,7 +32,7 @@ void main() {
 
 Future<void> _probeWithoutCrashing(Uint8List source) async {
   try {
-    final info = await ImageFfmpeg.probeImage(source);
+    final info = await TelosnexFfmpeg.probeImage(source);
     expect(info.width, greaterThan(0));
     expect(info.height, greaterThan(0));
   } on FfmpegException catch (error) {
@@ -42,7 +42,7 @@ Future<void> _probeWithoutCrashing(Uint8List source) async {
 
 Future<void> _decodeWithoutCrashing(Uint8List source) async {
   try {
-    final decoded = await ImageFfmpeg.decodeImage(source);
+    final decoded = await TelosnexFfmpeg.decodeImage(source);
     expectValidRgba(decoded);
   } on FfmpegException catch (error) {
     expect(error.status, isNegative);

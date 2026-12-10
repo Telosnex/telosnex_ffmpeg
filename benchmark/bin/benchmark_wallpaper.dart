@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:image_ffmpeg/image_ffmpeg.dart';
+import 'package:telosnex_ffmpeg/telosnex_ffmpeg.dart';
 
 const _defaultInput =
     '/Users/jpo/Documents/Telosnex/wallpaper/'
@@ -10,7 +10,7 @@ const _defaultInput =
 Future<void> main(List<String> arguments) async {
   final path = arguments.isEmpty ? _defaultInput : arguments.single;
   final encoded = Uint8List.fromList(await File(path).readAsBytes());
-  final capabilities = await ImageFfmpeg.capabilities;
+  final capabilities = await TelosnexFfmpeg.capabilities;
   stdout.writeln(capabilities);
   if (!capabilities.canDecodeImage) {
     stderr.writeln(
@@ -24,14 +24,14 @@ Future<void> main(List<String> arguments) async {
   const warmupRuns = 3;
   const measuredRuns = 10;
   for (var i = 0; i < warmupRuns; i++) {
-    await ImageFfmpeg.decodeImage(encoded, maxWidth: 96, maxHeight: 96);
+    await TelosnexFfmpeg.decodeImage(encoded, maxWidth: 96, maxHeight: 96);
   }
 
   final elapsedMicros = <int>[];
   RgbaImage? image;
   for (var i = 0; i < measuredRuns; i++) {
     final stopwatch = Stopwatch()..start();
-    image = await ImageFfmpeg.decodeImage(encoded, maxWidth: 96, maxHeight: 96);
+    image = await TelosnexFfmpeg.decodeImage(encoded, maxWidth: 96, maxHeight: 96);
     stopwatch.stop();
     elapsedMicros.add(stopwatch.elapsedMicroseconds);
   }

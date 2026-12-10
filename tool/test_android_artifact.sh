@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Execute the ABI boundary corpus against the Android library on a
-# connected device/emulator. Set IMAGE_FFMPEG_ANDROID_AVD to start an AVD.
+# connected device/emulator. Set TELOSNEX_FFMPEG_ANDROID_AVD to start an AVD.
 # The library in build/native_artifacts/<target>/ is a local build of
 # tool/build_native_artifact.sh, or else the released file
 # (tool/prebuilt_artifacts.dart downloads it).
@@ -14,16 +14,16 @@ ndk="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-$sdk/ndk/28.2.13676358}}"
 
 started=false; emulator_pid=
 cleanup() {
-  "$adb" shell 'rm -rf /data/local/tmp/image_ffmpeg_boundary' >/dev/null 2>&1 || true
-  if [[ "$started" == true && "${IMAGE_FFMPEG_KEEP_ANDROID_RUNNING:-0}" != 1 ]]; then
+  "$adb" shell 'rm -rf /data/local/tmp/telosnex_ffmpeg_boundary' >/dev/null 2>&1 || true
+  if [[ "$started" == true && "${TELOSNEX_FFMPEG_KEEP_ANDROID_RUNNING:-0}" != 1 ]]; then
     "$adb" emu kill >/dev/null 2>&1 || true
     [[ -z "$emulator_pid" ]] || kill "$emulator_pid" >/dev/null 2>&1 || true
   fi
 }
 trap cleanup EXIT
 if ! "$adb" get-state >/dev/null 2>&1; then
-  avd="${IMAGE_FFMPEG_ANDROID_AVD:-}"
-  [[ -n "$avd" ]] || { echo 'No device; set IMAGE_FFMPEG_ANDROID_AVD.' >&2; exit 1; }
+  avd="${TELOSNEX_FFMPEG_ANDROID_AVD:-}"
+  [[ -n "$avd" ]] || { echo 'No device; set TELOSNEX_FFMPEG_ANDROID_AVD.' >&2; exit 1; }
   "$emulator" -avd "$avd" -no-window -no-audio -no-boot-anim \
     -gpu swiftshader_indirect >"$root/build/android-emulator.log" 2>&1 &
   emulator_pid=$!; started=true; "$adb" wait-for-device
@@ -45,14 +45,14 @@ case "$abi" in
 esac
 case "$(uname -s)" in Darwin) host=darwin-x86_64 ;; Linux) host=linux-x86_64 ;; *) exit 1 ;; esac
 cc="$ndk/toolchains/llvm/prebuilt/$host/bin/$compiler"
-artifact="$root/build/native_artifacts/$target/libimage_ffmpeg.so"
+artifact="$root/build/native_artifacts/$target/libtelosnex_ffmpeg.so"
 [[ -f "$artifact" ]] || (cd "$root" && dart run tool/prebuilt_artifacts.dart "$target")
 build="$root/build/android-device-boundary"
 rm -rf "$build" && mkdir -p "$build"
 "$cc" -std=c11 -O2 -Wall -Wextra -Werror -I"$root/src" \
   "$root/tool/support/abi_boundary_test.c" -L"$(dirname "$artifact")" \
-  -limage_ffmpeg -Wl,-rpath,'$ORIGIN' -o "$build/abi_boundary_test"
-remote=/data/local/tmp/image_ffmpeg_boundary
+  -ltelosnex_ffmpeg -Wl,-rpath,'$ORIGIN' -o "$build/abi_boundary_test"
+remote=/data/local/tmp/telosnex_ffmpeg_boundary
 "$adb" shell "rm -rf $remote && mkdir $remote"
 "$adb" push "$build/abi_boundary_test" "$artifact" "$remote/" >/dev/null
 "$adb" shell "chmod 755 $remote/abi_boundary_test && cd $remote && LD_LIBRARY_PATH=. ./abi_boundary_test --quick"

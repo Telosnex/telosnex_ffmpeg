@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:image_ffmpeg/image_ffmpeg.dart';
+import 'package:telosnex_ffmpeg/telosnex_ffmpeg.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() => runApp(const ExampleApp());
@@ -26,21 +26,21 @@ Future<String> _demonstrate() async {
     bytes: pixels,
   );
 
-  final png = await ImageFfmpeg.encodePng(gradient);
-  final info = await ImageFfmpeg.probeImage(png);
-  final decoded = await ImageFfmpeg.decodeImage(
+  final png = await TelosnexFfmpeg.encodePng(gradient);
+  final info = await TelosnexFfmpeg.probeImage(png);
+  final decoded = await TelosnexFfmpeg.decodeImage(
     png,
     maxWidth: 32,
     maxHeight: 32,
   );
-  final capabilities = await ImageFfmpeg.capabilities;
+  final capabilities = await TelosnexFfmpeg.capabilities;
   final report =
       '$capabilities\n\n'
       'Encoded a ${size}x$size gradient into a ${png.length}-byte '
       '${info.format.name.toUpperCase()}, then decoded it back at '
       '${decoded.width}x${decoded.height}.\n\n'
       'Pinned reduced FFmpeg is bundled and ready.';
-  debugPrint('image_ffmpeg example: $report');
+  debugPrint('telosnex_ffmpeg example: $report');
   return report;
 }
 
@@ -50,7 +50,7 @@ class ExampleApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     home: Scaffold(
-      appBar: AppBar(title: const Text('image_ffmpeg')),
+      appBar: AppBar(title: const Text('telosnex_ffmpeg')),
       body: FutureBuilder<String>(
         future: _demonstrate(),
         builder: (context, snapshot) {

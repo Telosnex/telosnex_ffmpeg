@@ -8,16 +8,16 @@ import '../web_config.dart';
 import '../web_runtime.g.dart';
 import 'backend.dart';
 
-/// Must match `IMAGE_FFMPEG_ABI_VERSION` in `src/image_ffmpeg.h` and
-/// `ABI_VERSION` in `lib/web/image_ffmpeg_loader.mjs`.
+/// Must match `TELOSNEX_FFMPEG_ABI_VERSION` in `src/telosnex_ffmpeg.h` and
+/// `ABI_VERSION` in `lib/web/telosnex_ffmpeg_loader.mjs`.
 const _abiVersion = 5;
 
-/// Must match `IMAGE_FFMPEG_PIXEL_FORMAT_RGBA8888` in `src/image_ffmpeg.h`.
+/// Must match `TELOSNEX_FFMPEG_PIXEL_FORMAT_RGBA8888` in `src/telosnex_ffmpeg.h`.
 const _pixelFormatRgba8888 = 1;
 
-/// Where the image_ffmpeg build hook installs the worker in a Flutter web
+/// Where the telosnex_ffmpeg build hook installs the worker in a Flutter web
 /// app (kiln ADR 002 D1, D8).
-const defaultWorkerUrl = 'kiln/image_ffmpeg/image_ffmpeg_worker.mjs';
+const defaultWorkerUrl = 'kiln/telosnex_ffmpeg/telosnex_ffmpeg_worker.mjs';
 
 /// [workerUri] resolved against [baseUri], with the query
 /// `v=<webRuntimeVersion>` unless it has a `v` query already (ADR 002 D7).
@@ -40,13 +40,13 @@ Uri resolveWorkerUrl(String baseUri, Uri? workerUri) {
 Uint8List snapshotBytes(Uint8List bytes) => bytes.toJS.slice().toDart;
 
 Future<FfmpegBackend> loadBackend() async {
-  final workerCount = ImageFfmpegWeb.workerCount;
+  final workerCount = TelosnexFfmpegWeb.workerCount;
   if (workerCount < 1 || workerCount > 4) {
-    throw RangeError.range(workerCount, 1, 4, 'ImageFfmpegWeb.workerCount');
+    throw RangeError.range(workerCount, 1, 4, 'TelosnexFfmpegWeb.workerCount');
   }
   final workerUrl = resolveWorkerUrl(
     _documentBaseUri,
-    ImageFfmpegWeb.workerUri,
+    TelosnexFfmpegWeb.workerUri,
   ).toString();
   final workers = <_WebWorkerBackend>[];
   try {
@@ -62,7 +62,7 @@ Future<FfmpegBackend> loadBackend() async {
           actual.canDecodeImage != expected.canDecodeImage ||
           actual.buildInfo != expected.buildInfo) {
         throw StateError(
-          'image_ffmpeg Workers returned different capabilities',
+          'telosnex_ffmpeg Workers returned different capabilities',
         );
       }
     }
@@ -260,7 +260,7 @@ final class _WebPoolBackend implements FfmpegBackend {
           capabilities.canDecodeImage != _capabilities.canDecodeImage ||
           capabilities.buildInfo != _capabilities.buildInfo) {
         throw StateError(
-          'replacement image_ffmpeg Worker returned different capabilities',
+          'replacement telosnex_ffmpeg Worker returned different capabilities',
         );
       }
       replacement.onIdleFailure = _handleIdleFailure;
@@ -271,7 +271,7 @@ final class _WebPoolBackend implements FfmpegBackend {
       if (_workers.isEmpty && _replacementsInProgress == 1) {
         _terminalError = FfmpegException(
           -2,
-          'image_ffmpeg has no live Workers after replacement failed: $error',
+          'telosnex_ffmpeg has no live Workers after replacement failed: $error',
         );
       }
     } finally {
@@ -280,7 +280,7 @@ final class _WebPoolBackend implements FfmpegBackend {
     if (_workers.isEmpty && _replacementsInProgress == 0) {
       _terminalError ??= const FfmpegException(
         -2,
-        'image_ffmpeg has no live Workers',
+        'telosnex_ffmpeg has no live Workers',
       );
       _failQueued(_terminalError!);
     }
@@ -341,7 +341,7 @@ final class _WebWorkerBackend implements FfmpegBackend {
       );
       if (result.abiVersion != _abiVersion) {
         throw StateError(
-          'image_ffmpeg ABI mismatch: Dart expects $_abiVersion, Wasm module '
+          'telosnex_ffmpeg ABI mismatch: Dart expects $_abiVersion, Wasm module '
           'provides ${result.abiVersion}',
         );
       }
@@ -582,7 +582,7 @@ final class _WebWorkerBackend implements FfmpegBackend {
         error ??
             const FfmpegException(
               -2,
-              'image_ffmpeg Worker terminated during initialization',
+              'telosnex_ffmpeg Worker terminated during initialization',
             ),
       ),
     );
@@ -595,12 +595,12 @@ final class _WebWorkerBackend implements FfmpegBackend {
     if (_terminated) {
       return Future.error(
         const _WorkerFailure(
-          FfmpegException(-2, 'image_ffmpeg Worker terminated unexpectedly'),
+          FfmpegException(-2, 'telosnex_ffmpeg Worker terminated unexpectedly'),
         ),
       );
     }
     if (_pending.isNotEmpty) {
-      throw StateError('image_ffmpeg Worker received concurrent operations');
+      throw StateError('telosnex_ffmpeg Worker received concurrent operations');
     }
     final id = _nextRequestId++;
     final completer = Completer<JSObject>();
@@ -614,7 +614,7 @@ final class _WebWorkerBackend implements FfmpegBackend {
       _pending.remove(id);
       completer.completeError(
         _WorkerFailure(
-          FfmpegException(-2, 'image_ffmpeg Worker postMessage failed: $error'),
+          FfmpegException(-2, 'telosnex_ffmpeg Worker postMessage failed: $error'),
         ),
         stackTrace,
       );
@@ -631,7 +631,7 @@ final class _WebWorkerBackend implements FfmpegBackend {
       completer.completeError(
         FfmpegException(
           error.status ?? -1,
-          error.message ?? 'Unknown image_ffmpeg worker error',
+          error.message ?? 'Unknown telosnex_ffmpeg worker error',
         ),
       );
       return;
@@ -639,7 +639,7 @@ final class _WebWorkerBackend implements FfmpegBackend {
     final result = response.result;
     if (result == null) {
       completer.completeError(
-        const FfmpegException(-1, 'image_ffmpeg worker returned no result'),
+        const FfmpegException(-1, 'telosnex_ffmpeg worker returned no result'),
       );
       return;
     }
@@ -652,10 +652,10 @@ final class _WebWorkerBackend implements FfmpegBackend {
     final detail = event.message;
     final error = FfmpegException(
       -2,
-      'image_ffmpeg worker failed to load from $_workerUrl'
+      'telosnex_ffmpeg worker failed to load from $_workerUrl'
       '${detail == null || detail.isEmpty ? '' : ': $detail'}. Flutter web '
       'apps bundle it automatically; other embedders must serve '
-      'package:image_ffmpeg/web/ and set ImageFfmpegWeb.workerUri.',
+      'package:telosnex_ffmpeg/web/ and set TelosnexFfmpegWeb.workerUri.',
     );
     final wasIdle = _pending.isEmpty;
     terminate(error);
@@ -706,7 +706,7 @@ extension type _ErrorEvent._(JSObject _) implements JSObject {
   external String? get message;
 }
 
-/// One request for `lib/web/image_ffmpeg_worker.mjs`. Constructing this
+/// One request for `lib/web/telosnex_ffmpeg_worker.mjs`. Constructing this
 /// object-literal type includes only the arguments that are passed, matching
 /// the per-operation shapes the worker reads.
 extension type _WorkerRequest._(JSObject _) implements JSObject {

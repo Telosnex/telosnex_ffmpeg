@@ -1,4 +1,4 @@
-import 'package:image_ffmpeg/image_ffmpeg.dart';
+import 'package:telosnex_ffmpeg/telosnex_ffmpeg.dart';
 import 'package:test/test.dart';
 
 import '_image_corpus_support.dart';
@@ -26,7 +26,7 @@ const _orientationBySuffix = {
 
 void main() {
   setUpAll(() async {
-    if (!(await ImageFfmpeg.capabilities).canDecodeImage) {
+    if (!(await TelosnexFfmpeg.capabilities).canDecodeImage) {
       throw StateError('The image corpus requires a linked FFmpeg build.');
     }
   });
@@ -50,7 +50,7 @@ void main() {
       final name = file.uri.pathSegments.last;
       test(name, () async {
         final bytes = await file.readAsBytes();
-        final info = await ImageFfmpeg.probeImage(bytes);
+        final info = await TelosnexFfmpeg.probeImage(bytes);
         expect(info.format, ImageFormat.jpeg);
         expect(info.width, greaterThan(0));
         expect(info.height, greaterThan(0));
@@ -75,7 +75,7 @@ void main() {
           ), swapsAxes ? (info.height, info.width) : (info.width, info.height));
         }
 
-        final decoded = await ImageFfmpeg.decodeImage(bytes);
+        final decoded = await TelosnexFfmpeg.decodeImage(bytes);
         expectValidRgba(decoded, width: info.width, height: info.height);
       });
     }
@@ -90,9 +90,9 @@ void main() {
       final name = file.uri.pathSegments.last;
       test(name, () async {
         final bytes = await file.readAsBytes();
-        final info = await ImageFfmpeg.probeImage(bytes);
+        final info = await TelosnexFfmpeg.probeImage(bytes);
         expect(info.format, ImageFormat.png);
-        final decoded = await ImageFfmpeg.decodeImage(bytes);
+        final decoded = await TelosnexFfmpeg.decodeImage(bytes);
         expectValidRgba(decoded, width: info.width, height: info.height);
       });
     }
@@ -103,9 +103,9 @@ void main() {
       final name = file.uri.pathSegments.last;
       test(name, () async {
         final bytes = await file.readAsBytes();
-        final info = await ImageFfmpeg.probeImage(bytes);
+        final info = await TelosnexFfmpeg.probeImage(bytes);
         expect(info.format, ImageFormat.apng);
-        final decoded = await ImageFfmpeg.decodeImage(bytes);
+        final decoded = await TelosnexFfmpeg.decodeImage(bytes);
         expectValidRgba(decoded, width: info.width, height: info.height);
       });
     }
@@ -116,9 +116,9 @@ void main() {
       final name = file.uri.pathSegments.last;
       test(name, () async {
         final bytes = await file.readAsBytes();
-        final info = await ImageFfmpeg.probeImage(bytes);
+        final info = await TelosnexFfmpeg.probeImage(bytes);
         expect(info.format, ImageFormat.gif);
-        final decoded = await ImageFfmpeg.decodeImage(bytes);
+        final decoded = await TelosnexFfmpeg.decodeImage(bytes);
         expectValidRgba(decoded, width: info.width, height: info.height);
       });
     }
@@ -129,9 +129,9 @@ void main() {
       final name = file.uri.pathSegments.last;
       test(name, () async {
         final bytes = await file.readAsBytes();
-        final info = await ImageFfmpeg.probeImage(bytes);
+        final info = await TelosnexFfmpeg.probeImage(bytes);
         expect(info.format, ImageFormat.webp);
-        final decoded = await ImageFfmpeg.decodeImage(bytes);
+        final decoded = await TelosnexFfmpeg.decodeImage(bytes);
         expectValidRgba(decoded, width: info.width, height: info.height);
       });
     }
@@ -144,7 +144,7 @@ void main() {
         final bytes = await file.readAsBytes();
         if (_tiffProbeUnsupported.contains(name)) {
           await expectLater(
-            ImageFfmpeg.probeImage(bytes),
+            TelosnexFfmpeg.probeImage(bytes),
             throwsA(
               isA<FfmpegException>().having(
                 (error) => error.status,
@@ -155,9 +155,9 @@ void main() {
           );
           return;
         }
-        final info = await ImageFfmpeg.probeImage(bytes);
+        final info = await TelosnexFfmpeg.probeImage(bytes);
         expect(info.format, ImageFormat.tiff);
-        final decoded = await ImageFfmpeg.decodeImage(bytes);
+        final decoded = await TelosnexFfmpeg.decodeImage(bytes);
         expectValidRgba(decoded, width: info.width, height: info.height);
       });
     }
@@ -172,9 +172,9 @@ void main() {
         final name = file.uri.pathSegments.last;
         test(name, () async {
           final bytes = await file.readAsBytes();
-          final info = await ImageFfmpeg.probeImage(bytes);
+          final info = await TelosnexFfmpeg.probeImage(bytes);
           expect(info.format, format.$4);
-          final decoded = await ImageFfmpeg.decodeImage(bytes);
+          final decoded = await TelosnexFfmpeg.decodeImage(bytes);
           expectValidRgba(decoded, width: info.width, height: info.height);
         });
       }

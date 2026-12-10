@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:image_ffmpeg/image_ffmpeg.dart';
+import 'package:telosnex_ffmpeg/telosnex_ffmpeg.dart';
 import 'package:image/image.dart' as image;
 import 'package:test/test.dart';
 
@@ -18,7 +18,7 @@ const _tiffKnownGaps = {
 
 void main() {
   setUpAll(() async {
-    if (!(await ImageFfmpeg.capabilities).canDecodeImage) {
+    if (!(await TelosnexFfmpeg.capabilities).canDecodeImage) {
       throw StateError('Reference comparisons require a linked FFmpeg build.');
     }
     final failures = Directory(corpusFailureRoot);
@@ -123,7 +123,7 @@ void main() {
         }
         await compareRgbaToReference(
           caseName: comparison.name,
-          actual: await ImageFfmpeg.decodeImage(await source.readAsBytes()),
+          actual: await TelosnexFfmpeg.decodeImage(await source.readAsBytes()),
           reference: reference,
           maxChannelDelta: comparison.maxChannelDelta,
           maxMeanChannelDelta: comparison.maxMeanChannelDelta,
@@ -147,7 +147,7 @@ void main() {
         final source = File('$corpusRoot/jpg/$name');
         await compareRgbaToReference(
           caseName: 'JPEG_$name',
-          actual: await ImageFfmpeg.decodeImage(await source.readAsBytes()),
+          actual: await TelosnexFfmpeg.decodeImage(await source.readAsBytes()),
           reference: reference,
           maxChannelDelta: 64,
           maxMeanChannelDelta: 2,
@@ -205,7 +205,7 @@ Future<void> _compareSourceWithPngReference({
   }
   await compareRgbaToReference(
     caseName: corpusRelativePath(source),
-    actual: await ImageFfmpeg.decodeImage(bytes),
+    actual: await TelosnexFfmpeg.decodeImage(bytes),
     reference: referenceImage,
     maxChannelDelta: maxChannelDelta,
     maxMeanChannelDelta: maxMeanChannelDelta,

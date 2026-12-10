@@ -1,14 +1,14 @@
-/// Builds the image_ffmpeg web runtime: the pinned libaom (AV1 decoder only)
+/// Builds the telosnex_ffmpeg web runtime: the pinned libaom (AV1 decoder only)
 /// and FFmpeg as Wasm libraries, then the shim as one Emscripten ES module,
-/// image_ffmpeg_module.mjs and image_ffmpeg_module.wasm in --out.
+/// telosnex_ffmpeg_module.mjs and telosnex_ffmpeg_module.wasm in --out.
 ///
 /// The kiln release workflow runs it in the pinned emscripten/emsdk:5.0.0
 /// image (kiln ADR 002 D10). --toolchain-file gets the Emscripten version
 /// for web.json. For a local build, activate Emscripten
 /// 5.0.0 or put it at ../emsdk, then install the files with
 ///
-///     dart run tool/kiln/build_web.dart --out /tmp/image_ffmpeg_web
-///     dart run kiln:web install-dev --from /tmp/image_ffmpeg_web
+///     dart run tool/kiln/build_web.dart --out /tmp/telosnex_ffmpeg_web
+///     dart run kiln:web install-dev --from /tmp/telosnex_ffmpeg_web
 library;
 
 import 'dart:io';
@@ -20,30 +20,30 @@ const _usage =
     '[--toolchain-file <file>]\n'
     '  --out             Directory for the two generated files.\n'
     '  --work            Directory for the libaom and FFmpeg builds. Default: '
-    r'build/, or $RUNNER_TEMP/image-ffmpeg-web-build in GitHub Actions.'
+    r'build/, or $RUNNER_TEMP/telosnex-ffmpeg-web-build in GitHub Actions.'
     '\n'
     '  --toolchain-file  Gets the Emscripten version.';
 
-const _outputs = ['image_ffmpeg_module.mjs', 'image_ffmpeg_module.wasm'];
+const _outputs = ['telosnex_ffmpeg_module.mjs', 'telosnex_ffmpeg_module.wasm'];
 const _emscripten = '5.0.0 (a7c5deabd7c88ba1c38ebe988112256775f944c6)';
 
 const _exportedFunctions = [
   '_malloc',
   '_free',
-  '_image_ffmpeg_abi_version',
-  '_image_ffmpeg_build_info',
-  '_image_ffmpeg_has_ffmpeg',
-  '_image_ffmpeg_probe_image',
-  '_image_ffmpeg_decode_image_rgba',
-  '_image_ffmpeg_decode_image_rgba_box_average',
-  '_image_ffmpeg_encode_jpeg_rgba',
-  '_image_ffmpeg_encode_png_rgba',
-  '_image_ffmpeg_scale_rgba',
-  '_image_ffmpeg_transcode_image',
-  '_image_ffmpeg_image_release',
-  '_image_ffmpeg_buffer_release',
-  '_image_ffmpeg_encoded_image_release',
-  '_image_ffmpeg_error_message',
+  '_telosnex_ffmpeg_abi_version',
+  '_telosnex_ffmpeg_build_info',
+  '_telosnex_ffmpeg_has_ffmpeg',
+  '_telosnex_ffmpeg_probe_image',
+  '_telosnex_ffmpeg_decode_image_rgba',
+  '_telosnex_ffmpeg_decode_image_rgba_box_average',
+  '_telosnex_ffmpeg_encode_jpeg_rgba',
+  '_telosnex_ffmpeg_encode_png_rgba',
+  '_telosnex_ffmpeg_scale_rgba',
+  '_telosnex_ffmpeg_transcode_image',
+  '_telosnex_ffmpeg_image_release',
+  '_telosnex_ffmpeg_buffer_release',
+  '_telosnex_ffmpeg_encoded_image_release',
+  '_telosnex_ffmpeg_error_message',
 ];
 
 const _aomHeaders = [
@@ -67,7 +67,7 @@ Future<void> main(List<String> args) async {
     options['work'] ??
         (runnerTemp == null
             ? '$root/build'
-            : '$runnerTemp/image-ffmpeg-web-build'),
+            : '$runnerTemp/telosnex-ffmpeg-web-build'),
   ).absolute.path;
   if (await out.exists()) {
     await for (final entity in out.list()) {
@@ -79,7 +79,7 @@ Future<void> main(List<String> args) async {
 
   final emsdkEnv = await _emsdkEnvironment(root);
   final jobs =
-      '${Platform.environment['IMAGE_FFMPEG_BUILD_JOBS'] ?? Platform.numberOfProcessors}';
+      '${Platform.environment['TELOSNEX_FFMPEG_BUILD_JOBS'] ?? Platform.numberOfProcessors}';
   Future<void> run(
     List<String> command, {
     String? cwd,
@@ -226,10 +226,10 @@ Future<void> main(List<String> args) async {
 
   await run([
     'emcc',
-    '$root/src/image_ffmpeg.c',
+    '$root/src/telosnex_ffmpeg.c',
     '-I$root/src',
     '-I$ffmpegPrefix/include',
-    '-DIMAGE_FFMPEG_WITH_FFMPEG=1',
+    '-DTELOSNEX_FFMPEG_WITH_FFMPEG=1',
     '$ffmpegPrefix/lib/libavformat.a',
     '$ffmpegPrefix/lib/libavcodec.a',
     '$ffmpegPrefix/lib/libswscale.a',

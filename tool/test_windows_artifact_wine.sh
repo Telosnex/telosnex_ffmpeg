@@ -6,7 +6,7 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 command -v docker >/dev/null || { echo 'docker is required' >&2; exit 1; }
-[[ -f "$root/build/native_artifacts/windows-x64/image_ffmpeg.dll" ]] ||
+[[ -f "$root/build/native_artifacts/windows-x64/telosnex_ffmpeg.dll" ]] ||
   (cd "$root" && dart run tool/prebuilt_artifacts.dart windows-x64)
 
 docker run --rm --platform linux/amd64 \
@@ -21,13 +21,13 @@ docker run --rm --platform linux/amd64 \
     build=build/windows-x64-runtime-boundary
     rm -rf "$build" && mkdir -p "$build"
     x86_64-w64-mingw32-dlltool -d src/exports_windows.def \
-      -D image_ffmpeg.dll -l "$build/libimage_ffmpeg.dll.a"
+      -D telosnex_ffmpeg.dll -l "$build/libtelosnex_ffmpeg.dll.a"
     x86_64-w64-mingw32-gcc-posix -std=c11 -O2 -Wall -Wextra -Werror \
       -static -static-libgcc -I src tool/support/abi_boundary_test.c \
-      "$build/libimage_ffmpeg.dll.a" -o "$build/abi_boundary_test.exe"
-    cp build/native_artifacts/windows-x64/image_ffmpeg.dll "$build/"
+      "$build/libtelosnex_ffmpeg.dll.a" -o "$build/abi_boundary_test.exe"
+    cp build/native_artifacts/windows-x64/telosnex_ffmpeg.dll "$build/"
     cd "$build"
-    export WINEDEBUG=-all WINEPREFIX=/tmp/image-ffmpeg-wine
+    export WINEDEBUG=-all WINEPREFIX=/tmp/telosnex-ffmpeg-wine
     /usr/lib/wine/wine64 ./abi_boundary_test.exe --quick
   '
 echo 'PASS: windows-x64 library under Wine'

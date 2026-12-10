@@ -1,14 +1,14 @@
 import {readFile} from 'node:fs/promises';
 import {performance} from 'node:perf_hooks';
 
-import createModule from '../lib/web/image_ffmpeg_module.mjs';
-import {createImageFfmpeg} from '../lib/web/image_ffmpeg_loader.mjs';
+import createModule from '../lib/web/telosnex_ffmpeg_module.mjs';
+import {createTelosnexFfmpeg} from '../lib/web/telosnex_ffmpeg_loader.mjs';
 
 const defaultInput =
   '/Users/jpo/Documents/Telosnex/wallpaper/' +
   '019fbf46-5f54-7c0e-bef2-7dd87a5700a3.png';
 const input = new Uint8Array(await readFile(process.argv[2] ?? defaultInput));
-const ffmpeg = await createImageFfmpeg(createModule);
+const ffmpeg = await createTelosnexFfmpeg(createModule);
 console.log({
   abiVersion: ffmpeg.abiVersion,
   hasFfmpeg: ffmpeg.hasFfmpeg,

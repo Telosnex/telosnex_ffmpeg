@@ -27,7 +27,7 @@ Both are statically included. Profile 9 enables FFmpeg's native animated-WebP
 demuxer/decoder and its required VP8 decoder from the official `n9.1` release.
 Every build requires the exact peeled release commit above.
 
-Libraries expose only the versioned `image_ffmpeg_*` shim ABI. Upstream symbols
+Libraries expose only the versioned `telosnex_ffmpeg_*` shim ABI. Upstream symbols
 are hidden with an exported-symbol list, ELF version script, or Windows module
 definition. Licenses and notices are in the package `NOTICES`, in the
 Flutter multi-license format. Flutter reads `NOTICES` in place of `LICENSE`,

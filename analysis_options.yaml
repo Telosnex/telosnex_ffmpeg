@@ -2,7 +2,7 @@ include: package:lints/recommended.yaml
 
 analyzer:
   exclude:
-    - lib/image_ffmpeg_bindings_generated.dart
+    - lib/telosnex_ffmpeg_bindings_generated.dart
     - build/**
     - android/**
     - ios/**

@@ -10,11 +10,11 @@ extension type BrowserTestResponse._(JSObject _) implements JSObject {
   external JSPromise<JSArrayBuffer> arrayBuffer();
 }
 
-/// The test server maps `packages/image_ffmpeg/` to this package's `lib/`
+/// The test server maps `packages/telosnex_ffmpeg/` to this package's `lib/`
 /// relative to the generated test page, just as plain Dart browser consumers
 /// are expected to serve `lib/web/`.
 final servedWorkerUri = Uri.parse(
-  'packages/image_ffmpeg/web/image_ffmpeg_worker.mjs',
+  'packages/telosnex_ffmpeg/web/telosnex_ffmpeg_worker.mjs',
 );
 
 Future<Uint8List> fetchTestAsset(String path) async {

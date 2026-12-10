@@ -1,11 +1,11 @@
-name: image_ffmpeg_benchmark
+name: telosnex_ffmpeg_benchmark
 publish_to: none
 
 environment:
   sdk: ^3.12.2
 
 dependencies:
-  image_ffmpeg:
+  telosnex_ffmpeg:
     path: ..
 
 dev_dependencies:

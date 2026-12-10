@@ -1,3 +1,9 @@
+## 1.0.0
+
+- First release as `telosnex_ffmpeg`. The code is `image_ffmpeg` 1.1.3, renamed: the library is `package:telosnex_ffmpeg/telosnex_ffmpeg.dart`, the classes are `TelosnexFfmpeg` and `TelosnexFfmpegWeb`, and the C exports start with `telosnex_ffmpeg_`. The web files install to `kiln/telosnex_ffmpeg/`. `image_ffmpeg` 1.2.0 re-exports this package under its old names.
+
+The entries below are the history of `image_ffmpeg`, with the names updated.
+
 ## 1.1.3
 
 - Update FFmpeg from 9.0.2 to 9.1. It adds bounds and overflow checks to AVIF and HEIF parsing, fixes an overflow in the TIFF/DNG tile count, and reports out-of-order APNG chunks. The native libraries are rebuilt for every platform and the web.
@@ -12,7 +18,7 @@
 
 ## 1.1.0
 
-- `ImageFfmpeg.scaleImage` crops RGBA pixels and scales them to an exact size, with a `ScaleFilter`: `area`, `bilinear`, `bicubic` or `lanczos` (the default). Use it for pixels that are already in Dart, such as a `dart:ui` snapshot. The new C export is `image_ffmpeg_scale_rgba`; the ABI version stays 5, since no existing function changed.
+- `TelosnexFfmpeg.scaleImage` crops RGBA pixels and scales them to an exact size, with a `ScaleFilter`: `area`, `bilinear`, `bicubic` or `lanczos` (the default). Use it for pixels that are already in Dart, such as a `dart:ui` snapshot. The new C export is `telosnex_ffmpeg_scale_rgba`; the ABI version stays 5, since no existing function changed.
 
 ## 1.0.0
 
@@ -76,7 +82,7 @@
   statuses, with a case-ID renderer for actual/expected/diff images.
 - Make production Web builds fail when pinned reduced FFmpeg/libaom inputs are
   absent; scaffold Wasm can no longer be emitted accidentally.
-- Add fused `ImageFfmpeg.fillRectangle` decode/fill/encode for hot screenshot
+- Add fused `TelosnexFfmpeg.fillRectangle` decode/fill/encode for hot screenshot
   masking paths without round-tripping full RGBA buffers through Dart.
 - Replace the resource-handle-shaped `load()`/`dispose()` API with lazy static
   operations. Browser Worker/Wasm resources are package-managed and live for
@@ -100,7 +106,7 @@
   errors, and transferable input/output buffers.
 - Bundle the Worker, Emscripten adapter, generated JavaScript module, and Wasm
   binary automatically in Flutter web applications; expose
-  `ImageFfmpegWeb.workerUri` for plain-Dart/custom hosting.
+  `TelosnexFfmpegWeb.workerUri` for plain-Dart/custom hosting.
 - Cover the browser backend in real Chrome under dart2js and Dart2Wasm.
 - Add unattended real-Safari dart2js coverage with a package:test launcher that
   bypasses Safari's local-file confirmation dialog.

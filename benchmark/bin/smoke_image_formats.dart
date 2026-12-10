@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:image_ffmpeg/image_ffmpeg.dart';
+import 'package:telosnex_ffmpeg/telosnex_ffmpeg.dart';
 
 Future<void> main(List<String> arguments) async {
   if (arguments.isEmpty) {
@@ -12,7 +12,7 @@ Future<void> main(List<String> arguments) async {
 
   for (final path in arguments) {
     try {
-      final image = await ImageFfmpeg.decodeImage(
+      final image = await TelosnexFfmpeg.decodeImage(
         Uint8List.fromList(await File(path).readAsBytes()),
         maxWidth: 96,
         maxHeight: 96,

@@ -10,7 +10,7 @@ mkdir -p "$build"
 
 for target in macos-arm64 macos-x64; do
   [[ "$target" == macos-arm64 ]] && arch=arm64 || arch=x86_64
-  library="$root/build/native_artifacts/$target/libimage_ffmpeg.dylib"
+  library="$root/build/native_artifacts/$target/libtelosnex_ffmpeg.dylib"
   [[ -f "$library" ]] || (cd "$root" && dart run tool/prebuilt_artifacts.dart "$target")
   binary="$build/abi_boundary_$arch"
   xcrun --sdk macosx clang -std=c11 -O2 -Wall -Wextra -Werror \

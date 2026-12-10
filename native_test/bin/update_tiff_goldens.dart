@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:image_ffmpeg/image_ffmpeg.dart';
+import 'package:telosnex_ffmpeg/telosnex_ffmpeg.dart';
 import 'package:image/image.dart' as image;
 
 const _sourceDirectory = '../test/fixtures/image_corpus/image/tiff';
@@ -33,12 +33,12 @@ Future<void> main() async {
           .toList()
         ..sort((a, b) => a.path.compareTo(b.path));
 
-  if (!(await ImageFfmpeg.capabilities).canDecodeImage) {
+  if (!(await TelosnexFfmpeg.capabilities).canDecodeImage) {
     throw StateError('This tool requires the native linked-FFmpeg harness.');
   }
 
   for (final source in sources) {
-    final decoded = await ImageFfmpeg.decodeImage(await source.readAsBytes());
+    final decoded = await TelosnexFfmpeg.decodeImage(await source.readAsBytes());
     final rgba = image.Image.fromBytes(
       width: decoded.width,
       height: decoded.height,

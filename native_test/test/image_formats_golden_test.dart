@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:image_ffmpeg/image_ffmpeg.dart';
+import 'package:telosnex_ffmpeg/telosnex_ffmpeg.dart';
 import 'package:image/image.dart' as img;
 import 'package:test/test.dart';
 
@@ -158,7 +158,7 @@ void main() {
   setUpAll(() async {
     final failures = Directory(_failureRoot);
     if (failures.existsSync()) failures.deleteSync(recursive: true);
-    if (!(await ImageFfmpeg.capabilities).canDecodeImage) {
+    if (!(await TelosnexFfmpeg.capabilities).canDecodeImage) {
       throw StateError(
         'The native conformance suite requires the bundled production '
         'FFmpeg artifact.',
@@ -169,7 +169,7 @@ void main() {
   group('format corpus', () {
     for (final imageCase in _cases) {
       test('${imageCase.name}: probe metadata', () async {
-        final info = await ImageFfmpeg.probeImage(await _readSource(imageCase));
+        final info = await TelosnexFfmpeg.probeImage(await _readSource(imageCase));
 
         expect(info.format, imageCase.format);
         expect((info.width, info.height), (imageCase.width, imageCase.height));
@@ -183,7 +183,7 @@ void main() {
       });
 
       test('${imageCase.name}: full decode matches visual golden', () async {
-        final decoded = await ImageFfmpeg.decodeImage(
+        final decoded = await TelosnexFfmpeg.decodeImage(
           await _readSource(imageCase),
         );
         expect(
@@ -212,7 +212,7 @@ void main() {
 
       test('${imageCase.name}: fit-within scaling geometry', () async {
         final bytes = await _readSource(imageCase);
-        final boxed = await ImageFfmpeg.decodeImage(
+        final boxed = await TelosnexFfmpeg.decodeImage(
           bytes,
           maxWidth: 96,
           maxHeight: 96,
@@ -223,13 +223,13 @@ void main() {
         ), _fitWithin(imageCase.width, imageCase.height, 96, 96));
         expect(boxed.stride, boxed.width * 4);
 
-        final widthOnly = await ImageFfmpeg.decodeImage(bytes, maxWidth: 96);
+        final widthOnly = await TelosnexFfmpeg.decodeImage(bytes, maxWidth: 96);
         expect((
           widthOnly.width,
           widthOnly.height,
         ), _fitWithin(imageCase.width, imageCase.height, 96, 0));
 
-        final noUpscale = await ImageFfmpeg.decodeImage(
+        final noUpscale = await TelosnexFfmpeg.decodeImage(
           bytes,
           maxWidth: imageCase.width * 2,
           maxHeight: imageCase.height * 2,
@@ -247,7 +247,7 @@ void main() {
         final bytes = await File(
           '$_fixtureRoot/sources/test_animated.apng',
         ).readAsBytes();
-        expect((await ImageFfmpeg.probeImage(bytes)).frameCount, 2);
+        expect((await TelosnexFfmpeg.probeImage(bytes)).frameCount, 2);
       },
       skip: 'Probe does not parse APNG acTL; FFmpeg reports nb_frames as zero.',
     );
@@ -258,7 +258,7 @@ void main() {
         final bytes = await File(
           '$_fixtureRoot/sources/test_animated.gif',
         ).readAsBytes();
-        expect((await ImageFfmpeg.probeImage(bytes)).frameCount, 2);
+        expect((await TelosnexFfmpeg.probeImage(bytes)).frameCount, 2);
       },
       skip: 'The reduced image-pipe demuxer reports nb_frames as zero.',
     );

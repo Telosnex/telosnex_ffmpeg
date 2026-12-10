@@ -13,7 +13,7 @@ Native calls use separate helper isolates. This ADR changes only the web backend
 
 The web backend will use a pool of module Workers. Each Worker will own one independent Wasm runtime and process one operation at a time.
 
-`ImageFfmpegWeb.workerCount` will set the pool size. Its default value will be `2`. Valid values will be `1` through `4`. The backend will read this value once during its first initialization. An invalid value will cause a `RangeError`.
+`TelosnexFfmpegWeb.workerCount` will set the pool size. Its default value will be `2`. Valid values will be `1` through `4`. The backend will read this value once during its first initialization. An invalid value will cause a `RangeError`.
 
 The backend will create and initialize all configured Workers in parallel during its first initialization. Every Worker must return the package ABI version. All Workers must return identical `hasFfmpeg` and build-information values. One initialization failure will terminate the full pool and fail backend initialization.
 

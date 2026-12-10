@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-/// Execution engine behind [ImageFfmpeg].
+/// Execution engine behind [TelosnexFfmpeg].
 enum FfmpegRuntime {
   /// A code asset called through `dart:ffi`.
   native,
@@ -116,7 +116,7 @@ enum JpegChroma {
   final int wireValue;
 }
 
-/// The resampling filter of [ImageFfmpeg.scaleImage].
+/// The resampling filter of [TelosnexFfmpeg.scaleImage].
 enum ScaleFilter {
   /// Averages the source pixels each output pixel covers. Good for large
   /// reductions; softer than [lanczos].
@@ -222,7 +222,7 @@ final class ImageFillRect {
   final int color;
 }
 
-/// Output settings for [ImageFfmpeg.transcodeImage].
+/// Output settings for [TelosnexFfmpeg.transcodeImage].
 sealed class ImageOutput {
   const ImageOutput();
 

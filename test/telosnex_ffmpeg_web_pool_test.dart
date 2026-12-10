@@ -3,7 +3,7 @@ library;
 
 import 'dart:typed_data';
 
-import 'package:image_ffmpeg/image_ffmpeg.dart';
+import 'package:telosnex_ffmpeg/telosnex_ffmpeg.dart';
 import 'package:test/test.dart';
 
 Uint8List _requestBytes(int delay, int value, List<int> marker) =>
@@ -11,13 +11,13 @@ Uint8List _requestBytes(int delay, int value, List<int> marker) =>
 
 void main() {
   setUpAll(() {
-    ImageFfmpegWeb.workerCount = 2;
-    ImageFfmpegWeb.workerUri = Uri.parse('support/pool_test_worker.mjs');
+    TelosnexFfmpegWeb.workerCount = 2;
+    TelosnexFfmpegWeb.workerUri = Uri.parse('support/pool_test_worker.mjs');
   });
 
   tearDownAll(() {
-    ImageFfmpegWeb.workerCount = 2;
-    ImageFfmpegWeb.workerUri = null;
+    TelosnexFfmpegWeb.workerCount = 2;
+    TelosnexFfmpegWeb.workerUri = null;
   });
 
   test('two operations overlap with two Workers', () async {
@@ -27,8 +27,8 @@ void main() {
     );
 
     final results = await Future.wait([
-      ImageFfmpeg.probeImage(_requestBytes(80, 10, marker)),
-      ImageFfmpeg.probeImage(_requestBytes(80, 11, marker)),
+      TelosnexFfmpeg.probeImage(_requestBytes(80, 10, marker)),
+      TelosnexFfmpeg.probeImage(_requestBytes(80, 11, marker)),
     ]);
 
     expect(results.map((result) => result.width), contains(2));
@@ -39,7 +39,7 @@ void main() {
     () async {
       final completionOrder = <int>[];
       Future<void> run(int delay, int value) async {
-        await ImageFfmpeg.probeImage(
+        await TelosnexFfmpeg.probeImage(
           _requestBytes(delay, value, [value, 91, 37]),
         );
         completionOrder.add(value);
@@ -54,12 +54,12 @@ void main() {
   );
 
   test('the pool snapshots bytes before a queued operation starts', () async {
-    final blocker = ImageFfmpeg.probeImage(_requestBytes(80, 50, [1, 2, 3]));
-    final secondBlocker = ImageFfmpeg.probeImage(
+    final blocker = TelosnexFfmpeg.probeImage(_requestBytes(80, 50, [1, 2, 3]));
+    final secondBlocker = TelosnexFfmpeg.probeImage(
       _requestBytes(80, 51, [4, 5, 6]),
     );
     final bytes = _requestBytes(0, 77, [7, 8, 9]);
-    final queued = ImageFfmpeg.probeImage(bytes);
+    final queued = TelosnexFfmpeg.probeImage(bytes);
     bytes[1] = 99;
 
     final result = await queued;

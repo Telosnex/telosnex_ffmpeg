@@ -1,4 +1,4 @@
-const overlapChannel = new BroadcastChannel('image_ffmpeg_pool_test');
+const overlapChannel = new BroadcastChannel('telosnex_ffmpeg_pool_test');
 let activeMarker = null;
 let sawOverlap = false;
 
@@ -20,7 +20,7 @@ self.onmessage = ({data}) => {
       result: {
         abiVersion: 5,
         hasFfmpeg: true,
-        buildInfo: 'image_ffmpeg pool test Worker',
+        buildInfo: 'telosnex_ffmpeg pool test Worker',
       },
     });
     return;

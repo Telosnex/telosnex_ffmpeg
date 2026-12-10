@@ -1,4 +1,4 @@
-name: image_ffmpeg_native_test
+name: telosnex_ffmpeg_native_test
 publish_to: none
 
 environment:
@@ -7,7 +7,7 @@ environment:
 # Uses the same pinned bundled artifact that production consumers receive.
 
 dependencies:
-  image_ffmpeg:
+  telosnex_ffmpeg:
     path: ..
   image: ^4.5.4
 

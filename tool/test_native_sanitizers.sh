@@ -30,9 +30,9 @@ mkdir -p "$build"
 sanitizers='-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all'
 xcrun --sdk macosx clang -std=c11 -O1 -g -Wall -Wextra -Werror \
   $sanitizers -mmacosx-version-min=12.0 \
-  -DIMAGE_FFMPEG_WITH_FFMPEG=1 \
+  -DTELOSNEX_FFMPEG_WITH_FFMPEG=1 \
   -I"$root/src" -I"$ffmpeg/include" \
-  "$root/src/image_ffmpeg.c" "$root/tool/support/abi_boundary_test.c" \
+  "$root/src/telosnex_ffmpeg.c" "$root/tool/support/abi_boundary_test.c" \
   "$ffmpeg/lib/libavformat.a" "$ffmpeg/lib/libavcodec.a" \
   "$ffmpeg/lib/libswscale.a" "$ffmpeg/lib/libavutil.a" \
   "$aom/lib/libaom.a" "$zlib/lib/libz.a" -lm \
@@ -42,4 +42,4 @@ xcrun --sdk macosx clang -std=c11 -O1 -g -Wall -Wextra -Werror \
 ASAN_OPTIONS='abort_on_error=1:detect_leaks=0:strict_string_checks=1' \
 UBSAN_OPTIONS='halt_on_error=1:print_stacktrace=1' \
   "$build/abi_boundary_test"
-echo 'PASS: image_ffmpeg C boundary under ASan + UBSan'
+echo 'PASS: telosnex_ffmpeg C boundary under ASan + UBSan'

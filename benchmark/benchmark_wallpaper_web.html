@@ -1,17 +1,17 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>image_ffmpeg browser Wasm benchmark</title>
+<title>telosnex_ffmpeg browser Wasm benchmark</title>
 <pre id="result">running</pre>
 <script type="module">
-  import createModule from '../lib/web/image_ffmpeg_module.mjs';
-  import {createImageFfmpeg} from '../lib/web/image_ffmpeg_loader.mjs';
+  import createModule from '../lib/web/telosnex_ffmpeg_module.mjs';
+  import {createTelosnexFfmpeg} from '../lib/web/telosnex_ffmpeg_loader.mjs';
 
   const output = document.querySelector('#result');
   try {
     const encoded = new Uint8Array(
       await (await fetch('./wallpaper.jpg')).arrayBuffer(),
     );
-    const ffmpeg = await createImageFfmpeg(createModule);
+    const ffmpeg = await createTelosnexFfmpeg(createModule);
     for (let i = 0; i < 3; i++) ffmpeg.decodeImage(encoded, 96, 96);
     // Yield between batches so headless Chrome's virtual-time driver observes
     // wall-clock progress instead of treating the whole module task atomically.

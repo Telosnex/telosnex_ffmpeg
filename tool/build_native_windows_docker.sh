@@ -40,13 +40,13 @@ fi
 docker run --rm --platform "$platform" \
   -v "$root:/workspace" \
   -w /workspace \
-  -e IMAGE_FFMPEG_BUILD_JOBS="${IMAGE_FFMPEG_BUILD_JOBS:-}" \
+  -e TELOSNEX_FFMPEG_BUILD_JOBS="${TELOSNEX_FFMPEG_BUILD_JOBS:-}" \
   "$image" \
   bash -c "
     set -euo pipefail
     tool/install_build_toolchain.sh $target
     export PATH=/opt/llvm-mingw/bin:\$PATH
-    [[ -n \"\$IMAGE_FFMPEG_BUILD_JOBS\" ]] || unset IMAGE_FFMPEG_BUILD_JOBS
+    [[ -n \"\$TELOSNEX_FFMPEG_BUILD_JOBS\" ]] || unset TELOSNEX_FFMPEG_BUILD_JOBS
     tool/fetch_native_sources.sh
     tool/build_native_artifact.sh $target
   "

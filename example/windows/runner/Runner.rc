@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.telosnex" "\0"
-            VALUE "FileDescription", "image_ffmpeg_example" "\0"
+            VALUE "FileDescription", "telosnex_ffmpeg_example" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "image_ffmpeg_example" "\0"
+            VALUE "InternalName", "telosnex_ffmpeg_example" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.telosnex. All rights reserved." "\0"
-            VALUE "OriginalFilename", "image_ffmpeg_example.exe" "\0"
-            VALUE "ProductName", "image_ffmpeg_example" "\0"
+            VALUE "OriginalFilename", "telosnex_ffmpeg_example.exe" "\0"
+            VALUE "ProductName", "telosnex_ffmpeg_example" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

@@ -26,24 +26,24 @@ standard Android SDK installation), and Linux/Windows targets use Linux
 compilers directly or the provided Docker wrappers.
 
 hook/build.dart runs this script for a source build and sets:
-  IMAGE_FFMPEG_FFMPEG_SOURCE, IMAGE_FFMPEG_AOM_SOURCE, IMAGE_FFMPEG_ZLIB_SOURCE
+  TELOSNEX_FFMPEG_FFMPEG_SOURCE, TELOSNEX_FFMPEG_AOM_SOURCE, TELOSNEX_FFMPEG_ZLIB_SOURCE
                              the pinned checkouts of native_artifacts/sources.json
                              (default: ffmpeg, aom and zlib in
-                             IMAGE_FFMPEG_THIRD_PARTY, default third_party)
-  IMAGE_FFMPEG_BUILD_ROOT    intermediate files (default: build/native/<target>-v<profile>)
-  IMAGE_FFMPEG_OUTPUT        the library (default: build/native_artifacts/<target>/<file>)
-  IMAGE_FFMPEG_MACOS_VERSION, IMAGE_FFMPEG_IOS_VERSION, IMAGE_FFMPEG_ANDROID_API
+                             TELOSNEX_FFMPEG_THIRD_PARTY, default third_party)
+  TELOSNEX_FFMPEG_BUILD_ROOT    intermediate files (default: build/native/<target>-v<profile>)
+  TELOSNEX_FFMPEG_OUTPUT        the library (default: build/native_artifacts/<target>/<file>)
+  TELOSNEX_FFMPEG_MACOS_VERSION, TELOSNEX_FFMPEG_IOS_VERSION, TELOSNEX_FFMPEG_ANDROID_API
                              minimum OS (defaults: 12.0, 13.0, 24)
 EOF
   exit 64
 }
 
-third_party="${IMAGE_FFMPEG_THIRD_PARTY:-$root/third_party}"
-ffmpeg_source="${IMAGE_FFMPEG_FFMPEG_SOURCE:-$third_party/ffmpeg}"
-aom_source="${IMAGE_FFMPEG_AOM_SOURCE:-$third_party/aom}"
-zlib_source="${IMAGE_FFMPEG_ZLIB_SOURCE:-$third_party/zlib}"
-macos_version="${IMAGE_FFMPEG_MACOS_VERSION:-12.0}"
-ios_version="${IMAGE_FFMPEG_IOS_VERSION:-13.0}"
+third_party="${TELOSNEX_FFMPEG_THIRD_PARTY:-$root/third_party}"
+ffmpeg_source="${TELOSNEX_FFMPEG_FFMPEG_SOURCE:-$third_party/ffmpeg}"
+aom_source="${TELOSNEX_FFMPEG_AOM_SOURCE:-$third_party/aom}"
+zlib_source="${TELOSNEX_FFMPEG_ZLIB_SOURCE:-$third_party/zlib}"
+macos_version="${TELOSNEX_FFMPEG_MACOS_VERSION:-12.0}"
+ios_version="${TELOSNEX_FFMPEG_IOS_VERSION:-13.0}"
 
 require_commit() {
   local directory="$1" expected="$2" name="$3"
@@ -104,10 +104,10 @@ case "$target" in
       -DCMAKE_OSX_SYSROOT="$sdk_path"
     )
     configure_platform_args=(--target-os=darwin --arch="$ffmpeg_arch")
-    output_name=libimage_ffmpeg.dylib
+    output_name=libtelosnex_ffmpeg.dylib
     shared_flags=(
       -dynamiclib -Wl,-dead_strip -Wl,-headerpad_max_install_names
-      -Wl,-install_name,@rpath/libimage_ffmpeg.dylib
+      -Wl,-install_name,@rpath/libtelosnex_ffmpeg.dylib
     )
     verification_tool=otool
     ;;
@@ -140,16 +140,16 @@ case "$target" in
       -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY
     )
     configure_platform_args=(--target-os=darwin --arch="$ffmpeg_arch" --enable-cross-compile)
-    output_name=libimage_ffmpeg.dylib
+    output_name=libtelosnex_ffmpeg.dylib
     shared_flags=(
       -dynamiclib -Wl,-dead_strip -Wl,-headerpad_max_install_names
-      -Wl,-install_name,@rpath/libimage_ffmpeg.dylib
+      -Wl,-install_name,@rpath/libtelosnex_ffmpeg.dylib
     )
     verification_tool=otool
     ;;
   android-arm|android-arm64|android-x64)
     os=android
-    android_api="${IMAGE_FFMPEG_ANDROID_API:-24}"
+    android_api="${TELOSNEX_FFMPEG_ANDROID_API:-24}"
     ndk="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
     if [[ -z "$ndk" ]]; then
       ndk="$HOME/Library/Android/sdk/ndk/28.2.13676358"
@@ -190,8 +190,8 @@ case "$target" in
       -DANDROID_PLATFORM="android-$android_api"
       -DANDROID_STL=c++_static
     )
-    output_name=libimage_ffmpeg.so
-    shared_flags=(-shared -Wl,-soname,libimage_ffmpeg.so -Wl,-z,max-page-size=16384)
+    output_name=libtelosnex_ffmpeg.so
+    shared_flags=(-shared -Wl,-soname,libtelosnex_ffmpeg.so -Wl,-z,max-page-size=16384)
     verification_tool="$llvm_bin/llvm-readelf"
     ;;
   windows-x64)
@@ -215,7 +215,7 @@ case "$target" in
       -DCMAKE_C_COMPILER="$cc" -DCMAKE_CXX_COMPILER="$cxx"
       -DCMAKE_RC_COMPILER=x86_64-w64-mingw32-windres
     )
-    output_name=image_ffmpeg.dll
+    output_name=telosnex_ffmpeg.dll
     shared_flags=(
       -shared -static-libgcc
       -Wl,--enable-auto-image-base -Wl,--no-insert-timestamp
@@ -247,7 +247,7 @@ case "$target" in
       -DCMAKE_AR="$(command -v "$ar")" -DCMAKE_RANLIB="$(command -v "$ranlib")"
       -DCMAKE_RC_COMPILER=aarch64-w64-mingw32-windres
     )
-    output_name=image_ffmpeg.dll
+    output_name=telosnex_ffmpeg.dll
     shared_flags=(-shared -Wl,--no-insert-timestamp)
     verification_tool="${READOBJ:-llvm-readobj}"
     system_libraries=(-lm -lbcrypt)
@@ -276,8 +276,8 @@ case "$target" in
       ranlib="${RANLIB:-ranlib}"; strip_tool="${STRIP:-strip}"
       configure_platform_args=(--target-os=linux --arch=x86_64)
     fi
-    output_name=libimage_ffmpeg.so
-    shared_flags=(-shared -Wl,-soname,libimage_ffmpeg.so -Wl,-z,relro,-z,now)
+    output_name=libtelosnex_ffmpeg.so
+    shared_flags=(-shared -Wl,-soname,libtelosnex_ffmpeg.so -Wl,-z,relro,-z,now)
     verification_tool="${READELF:-readelf}"
     ;;
   *) usage ;;
@@ -293,18 +293,18 @@ for tool in "$cc" "$cxx" "$ar" "$ranlib" "$strip_tool"; do
   command -v "$tool" >/dev/null || { echo "Required tool not found: $tool" >&2; exit 1; }
 done
 
-build_root="${IMAGE_FFMPEG_BUILD_ROOT:-$root/build/native/$target-v$profile_version}"
+build_root="${TELOSNEX_FFMPEG_BUILD_ROOT:-$root/build/native/$target-v$profile_version}"
 zlib_build="$build_root/zlib"
 zlib_prefix="$zlib_build/install"
 aom_build="$build_root/aom"
 aom_prefix="$aom_build/install"
 ffmpeg_build="$build_root/ffmpeg"
 ffmpeg_prefix="$ffmpeg_build/install"
-artifact="${IMAGE_FFMPEG_OUTPUT:-$root/build/native_artifacts/$target/$output_name}"
+artifact="${TELOSNEX_FFMPEG_OUTPUT:-$root/build/native_artifacts/$target/$output_name}"
 artifact_directory="$(dirname "$artifact")"
-jobs="${IMAGE_FFMPEG_BUILD_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.logicalcpu 2>/dev/null || echo 4)}"
+jobs="${TELOSNEX_FFMPEG_BUILD_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.logicalcpu 2>/dev/null || echo 4)}"
 
-if [[ ! -f "$zlib_build/.image_ffmpeg_complete" ]]; then
+if [[ ! -f "$zlib_build/.telosnex_ffmpeg_complete" ]]; then
   rm -rf "$zlib_build"
   cmake -S "$zlib_source" -B "$zlib_build" \
     -DCMAKE_BUILD_TYPE=Release \
@@ -319,7 +319,7 @@ if [[ ! -f "$zlib_build/.image_ffmpeg_complete" ]]; then
     "${cmake_platform_args[@]}"
   cmake --build "$zlib_build" --parallel "$jobs"
   cmake --install "$zlib_build"
-  touch "$zlib_build/.image_ffmpeg_complete"
+  touch "$zlib_build/.telosnex_ffmpeg_complete"
 fi
 zlib_archive="$(find "$zlib_prefix" -type f \( -name 'libz.a' -o -name 'libzs.a' -o -name 'libzlibstatic.a' \) -print -quit)"
 [[ -f "$zlib_archive" ]] || { echo 'zlib static archive is missing' >&2; exit 1; }
@@ -333,7 +333,7 @@ fi
 # and final link cannot accidentally select it.
 find "$zlib_prefix" -type f \( -name 'libz*.dylib' -o -name 'libz.so*' -o -name 'libz*.dll' -o -name 'libz.dll.a' \) -delete
 
-if [[ ! -f "$aom_build/.image_ffmpeg_complete" ]]; then
+if [[ ! -f "$aom_build/.telosnex_ffmpeg_complete" ]]; then
   rm -rf "$aom_build"
   # libaom 3.15 adds aomdec and aomenc unless ENABLE_APPS is off; on iOS their
   # install rules fail at configure time (no BUNDLE DESTINATION).
@@ -365,11 +365,11 @@ if [[ ! -f "$aom_build/.image_ffmpeg_complete" ]]; then
   for header in aom.h aom_codec.h aom_decoder.h aom_frame_buffer.h aom_image.h aom_integer.h aomdx.h; do
     cp "$aom_source/aom/$header" "$aom_prefix/include/aom/$header"
   done
-  touch "$aom_build/.image_ffmpeg_complete"
+  touch "$aom_build/.telosnex_ffmpeg_complete"
 fi
 
 # The direct build directory is reused across FFmpeg pin updates.
-ffmpeg_complete="$ffmpeg_build/.image_ffmpeg_complete-$ffmpeg_commit"
+ffmpeg_complete="$ffmpeg_build/.telosnex_ffmpeg_complete-$ffmpeg_commit"
 if [[ ! -f "$ffmpeg_complete" ]]; then
   rm -rf "$ffmpeg_build"
   mkdir -p "$ffmpeg_build"
@@ -407,20 +407,20 @@ mkdir -p "$artifact_directory"
 exports="$build_root/exports.txt"
 if [[ "$os" == macos || "$os" == ios ]]; then prefix=_; else prefix=; fi
 cat > "$exports" <<EOF
-${prefix}image_ffmpeg_abi_version
-${prefix}image_ffmpeg_build_info
-${prefix}image_ffmpeg_has_ffmpeg
-${prefix}image_ffmpeg_probe_image
-${prefix}image_ffmpeg_decode_image_rgba
-${prefix}image_ffmpeg_decode_image_rgba_box_average
-${prefix}image_ffmpeg_encode_jpeg_rgba
-${prefix}image_ffmpeg_encode_png_rgba
-${prefix}image_ffmpeg_transcode_image
-${prefix}image_ffmpeg_scale_rgba
-${prefix}image_ffmpeg_image_release
-${prefix}image_ffmpeg_buffer_release
-${prefix}image_ffmpeg_encoded_image_release
-${prefix}image_ffmpeg_error_message
+${prefix}telosnex_ffmpeg_abi_version
+${prefix}telosnex_ffmpeg_build_info
+${prefix}telosnex_ffmpeg_has_ffmpeg
+${prefix}telosnex_ffmpeg_probe_image
+${prefix}telosnex_ffmpeg_decode_image_rgba
+${prefix}telosnex_ffmpeg_decode_image_rgba_box_average
+${prefix}telosnex_ffmpeg_encode_jpeg_rgba
+${prefix}telosnex_ffmpeg_encode_png_rgba
+${prefix}telosnex_ffmpeg_transcode_image
+${prefix}telosnex_ffmpeg_scale_rgba
+${prefix}telosnex_ffmpeg_image_release
+${prefix}telosnex_ffmpeg_buffer_release
+${prefix}telosnex_ffmpeg_encoded_image_release
+${prefix}telosnex_ffmpeg_error_message
 EOF
 
 export_flags=()
@@ -432,7 +432,7 @@ elif [[ "$os" == windows ]]; then
 else
   version_script="$build_root/exports.map"
   {
-    echo 'IMAGE_FFMPEG_5 {'
+    echo 'TELOSNEX_FFMPEG_5 {'
     echo '  global:'
     sed 's/^/    /; s/$/;/' "$exports"
     echo '  local: *;'
@@ -441,9 +441,9 @@ else
   export_flags=(-Wl,--version-script="$version_script" -Wl,--exclude-libs,ALL)
 fi
 
-"$cc" "${shared_flags[@]}" "$root/src/image_ffmpeg.c" \
+"$cc" "${shared_flags[@]}" "$root/src/telosnex_ffmpeg.c" \
   -I"$root/src" -I"$ffmpeg_prefix/include" \
-  -DIMAGE_FFMPEG_WITH_FFMPEG=1 $common_cflags $common_ldflags \
+  -DTELOSNEX_FFMPEG_WITH_FFMPEG=1 $common_cflags $common_ldflags \
   "$ffmpeg_prefix/lib/libavformat.a" \
   "$ffmpeg_prefix/lib/libavcodec.a" \
   "$ffmpeg_prefix/lib/libswscale.a" \
@@ -487,25 +487,25 @@ esac
 actual_exports="$build_root/actual_exports.txt"
 case "$os" in
   macos|ios)
-    nm -gU "$artifact" | awk '{print $3}' | grep '^_image_ffmpeg_' \
+    nm -gU "$artifact" | awk '{print $3}' | grep '^_telosnex_ffmpeg_' \
       | sort > "$actual_exports"
     ;;
   android)
     "$llvm_bin/llvm-nm" -D --defined-only "$artifact" | awk '{print $3}' \
-      | sed 's/@@.*//' | grep '^image_ffmpeg_' | sort > "$actual_exports"
+      | sed 's/@@.*//' | grep '^telosnex_ffmpeg_' | sort > "$actual_exports"
     ;;
   linux)
     "${NM:-nm}" -D --defined-only "$artifact" | awk '{print $3}' \
-      | sed 's/@@.*//' | grep '^image_ffmpeg_' | sort > "$actual_exports"
+      | sed 's/@@.*//' | grep '^telosnex_ffmpeg_' | sort > "$actual_exports"
     ;;
   windows)
     if [[ "$target" == windows-arm64 ]]; then
       "$verification_tool" --coff-exports "$artifact" \
-        | awk '$1 == "Name:" && $2 ~ /^image_ffmpeg_/ { print $2 }' \
+        | awk '$1 == "Name:" && $2 ~ /^telosnex_ffmpeg_/ { print $2 }' \
         | sort > "$actual_exports"
     else
     "$verification_tool" -p "$artifact" \
-      | awk '/\[[[:space:]]*[0-9]+\] image_ffmpeg_/ {print $NF}' \
+      | awk '/\[[[:space:]]*[0-9]+\] telosnex_ffmpeg_/ {print $NF}' \
       | sort > "$actual_exports"
     fi
     ;;

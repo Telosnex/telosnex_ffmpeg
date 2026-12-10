@@ -4,7 +4,7 @@ self.onmessage = ({data}) => {
     result: {
       abiVersion: 3,
       hasFfmpeg: true,
-      buildInfo: 'image_ffmpeg ABI mismatch test Worker',
+      buildInfo: 'telosnex_ffmpeg ABI mismatch test Worker',
     },
   });
 };

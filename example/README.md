@@ -1,6 +1,6 @@
-# image_ffmpeg_example
+# telosnex_ffmpeg_example
 
-Demonstrates how to use the image_ffmpeg package.
+Demonstrates how to use the telosnex_ffmpeg package.
 
 ## Getting Started
 

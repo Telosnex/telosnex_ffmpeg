@@ -1,6 +1,6 @@
 # A reusable native + Wasm C-library pattern
 
-`image_ffmpeg` is intended to become a template rather than a one-off wrapper.
+`telosnex_ffmpeg` is intended to become a template rather than a one-off wrapper.
 The invariant is **one portable C ABI, two transport adapters, one Dart API**.
 
 ## Layers

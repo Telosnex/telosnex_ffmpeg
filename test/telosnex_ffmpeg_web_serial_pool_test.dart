@@ -3,7 +3,7 @@ library;
 
 import 'dart:typed_data';
 
-import 'package:image_ffmpeg/image_ffmpeg.dart';
+import 'package:telosnex_ffmpeg/telosnex_ffmpeg.dart';
 import 'package:test/test.dart';
 
 Uint8List _requestBytes(int delay, int value, List<int> marker) =>
@@ -11,13 +11,13 @@ Uint8List _requestBytes(int delay, int value, List<int> marker) =>
 
 void main() {
   setUpAll(() {
-    ImageFfmpegWeb.workerCount = 1;
-    ImageFfmpegWeb.workerUri = Uri.parse('support/pool_test_worker.mjs');
+    TelosnexFfmpegWeb.workerCount = 1;
+    TelosnexFfmpegWeb.workerUri = Uri.parse('support/pool_test_worker.mjs');
   });
 
   tearDownAll(() {
-    ImageFfmpegWeb.workerCount = 2;
-    ImageFfmpegWeb.workerUri = null;
+    TelosnexFfmpegWeb.workerCount = 2;
+    TelosnexFfmpegWeb.workerUri = null;
   });
 
   test('one Worker runs operations serially', () async {
@@ -27,8 +27,8 @@ void main() {
     );
 
     final results = await Future.wait([
-      ImageFfmpeg.probeImage(_requestBytes(60, 10, marker)),
-      ImageFfmpeg.probeImage(_requestBytes(60, 11, marker)),
+      TelosnexFfmpeg.probeImage(_requestBytes(60, 10, marker)),
+      TelosnexFfmpeg.probeImage(_requestBytes(60, 11, marker)),
     ]);
 
     expect(results.map((result) => result.width), [10, 11]);
@@ -39,7 +39,7 @@ void main() {
     () async {
       final completionOrder = <int>[];
       Future<void> run(int delay, int value) async {
-        await ImageFfmpeg.probeImage(
+        await TelosnexFfmpeg.probeImage(
           _requestBytes(delay, value, [value, 91, 37]),
         );
         completionOrder.add(value);
@@ -52,13 +52,13 @@ void main() {
 
   test('an FFmpeg error does not stop its Worker', () async {
     await expectLater(
-      ImageFfmpeg.probeImage(_requestBytes(254, 1, [2, 3, 4])),
+      TelosnexFfmpeg.probeImage(_requestBytes(254, 1, [2, 3, 4])),
       throwsA(
         isA<FfmpegException>().having((error) => error.status, 'status', -6),
       ),
     );
 
-    final result = await ImageFfmpeg.probeImage(
+    final result = await TelosnexFfmpeg.probeImage(
       _requestBytes(0, 73, [5, 6, 7]),
     );
     expect(result.width, 73);
@@ -66,12 +66,12 @@ void main() {
 
   test('a failed Worker is replaced once', () async {
     final failed = expectLater(
-      ImageFfmpeg.probeImage(_requestBytes(255, 1, [8, 9, 10])),
+      TelosnexFfmpeg.probeImage(_requestBytes(255, 1, [8, 9, 10])),
       throwsA(
         isA<FfmpegException>().having((error) => error.status, 'status', -2),
       ),
     );
-    final queued = ImageFfmpeg.probeImage(_requestBytes(0, 83, [11, 12, 13]));
+    final queued = TelosnexFfmpeg.probeImage(_requestBytes(0, 83, [11, 12, 13]));
 
     await failed;
     expect((await queued).width, 83);

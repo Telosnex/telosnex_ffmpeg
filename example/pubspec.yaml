@@ -1,5 +1,5 @@
-name: image_ffmpeg_example
-description: "Demonstrates how to use the image_ffmpeg package."
+name: telosnex_ffmpeg_example
+description: "Demonstrates how to use the telosnex_ffmpeg package."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -31,9 +31,9 @@ dependencies:
   flutter:
     sdk: flutter
 
-  image_ffmpeg:
+  telosnex_ffmpeg:
     # When depending on this package from a real application you should use:
-    #   image_ffmpeg: ^x.y.z
+    #   telosnex_ffmpeg: ^x.y.z
     # See https://dart.dev/tools/pub/dependencies#version-constraints
     # The example app is bundled with the plugin so we use a path dependency on
     # the parent directory to use the current plugin's version.

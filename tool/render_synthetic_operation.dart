@@ -7,7 +7,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:image/image.dart' as image;
-import 'package:image_ffmpeg/image_ffmpeg.dart';
+import 'package:telosnex_ffmpeg/telosnex_ffmpeg.dart';
 
 import 'support/synthetic_operation_corpus.dart';
 
@@ -51,12 +51,12 @@ Future<void> main(List<String> arguments) async {
       ),
       _ => buildSyntheticSource(width: 23, height: 17, seed: 0x1711),
     };
-    actual = await ImageFfmpeg.decodeImage(source.png);
+    actual = await TelosnexFfmpeg.decodeImage(source.png);
     expected = _tight(source.rgba, source.width, source.height);
   } else if (id.startsWith('v1/encode-padding-')) {
     final padding = int.parse(id.split('-').last);
-    final encoded = await ImageFfmpeg.encodePng(paddedRgba(source, padding));
-    actual = await ImageFfmpeg.decodeImage(encoded);
+    final encoded = await TelosnexFfmpeg.encodePng(paddedRgba(source, padding));
+    actual = await TelosnexFfmpeg.decodeImage(encoded);
     expected = _tight(source.rgba, source.width, source.height);
   } else if (id.startsWith('v1/crop-') && id != 'v1/crop-fit-prime-rounding') {
     final crop = switch (id) {
@@ -70,13 +70,13 @@ Future<void> main(List<String> arguments) async {
       'v1/crop-one-pixel' => const ImageCrop(x: 16, y: 12, width: 1, height: 1),
       _ => const ImageCrop(x: 2, y: 3, width: 11, height: 7),
     };
-    final result = await ImageFfmpeg.transcodeImage(
+    final result = await TelosnexFfmpeg.transcodeImage(
       source.png,
       output: const ImageOutput.png(),
       applyOrientation: false,
       crop: crop,
     );
-    actual = await ImageFfmpeg.decodeImage(result.bytes);
+    actual = await TelosnexFfmpeg.decodeImage(result.bytes);
     expected = _tight(cropRgba(source, crop), crop.width, crop.height);
   } else if (id.startsWith('v1/fill-')) {
     final fill = switch (id) {
@@ -109,34 +109,34 @@ Future<void> main(List<String> arguments) async {
         color: 0x00123456,
       ),
     };
-    final result = await ImageFfmpeg.fillRectangle(
+    final result = await TelosnexFfmpeg.fillRectangle(
       source.png,
       rectangle: fill,
       output: const ImageOutput.png(),
     );
-    actual = await ImageFfmpeg.decodeImage(result.bytes);
+    actual = await TelosnexFfmpeg.decodeImage(result.bytes);
     expected = _tight(fillRgba(source, fill), source.width, source.height);
   } else if (id.startsWith('v1/box-')) {
     source = id.endsWith('portrait') ? portrait : landscape;
     final mode = id.contains('opaque')
         ? BoxAverageAlphaMode.opaqueOnly
         : BoxAverageAlphaMode.include;
-    actual = await ImageFfmpeg.decodeImageBoxAverage(
+    actual = await TelosnexFfmpeg.decodeImageBoxAverage(
       source.png,
       maxDimension: 7,
       alphaMode: mode,
     );
     expected = boxAverage(source, 7, mode);
   } else if (id == 'v1/passthrough-png') {
-    final result = await ImageFfmpeg.transcodeImage(
+    final result = await TelosnexFfmpeg.transcodeImage(
       source.png,
       output: const ImageOutput.png(),
       passthroughIfUnchanged: true,
     );
-    actual = await ImageFfmpeg.decodeImage(result.bytes);
+    actual = await TelosnexFfmpeg.decodeImage(result.bytes);
     expected = _tight(source.rgba, source.width, source.height);
   } else if (id == 'v1/crop-fit-prime-rounding') {
-    final result = await ImageFfmpeg.transcodeImage(
+    final result = await TelosnexFfmpeg.transcodeImage(
       source.png,
       output: const ImageOutput.png(),
       applyOrientation: false,
@@ -144,7 +144,7 @@ Future<void> main(List<String> arguments) async {
       maxWidth: 11,
       maxHeight: 7,
     );
-    actual = await ImageFfmpeg.decodeImage(result.bytes);
+    actual = await TelosnexFfmpeg.decodeImage(result.bytes);
   } else {
     const width = 8;
     const height = 8;
@@ -154,13 +154,13 @@ Future<void> main(List<String> arguments) async {
       rgba[offset + 1] = 3;
       rgba[offset + 2] = 190;
     }
-    final encoded = await ImageFfmpeg.encodeJpeg(
+    final encoded = await TelosnexFfmpeg.encodeJpeg(
       _tight(rgba, width, height),
       quality: 100,
       chroma: JpegChroma.yuv444,
       backgroundColor: 0xff102030,
     );
-    actual = await ImageFfmpeg.decodeImage(encoded);
+    actual = await TelosnexFfmpeg.decodeImage(encoded);
   }
 
   await File('${directory.path}/source.png').writeAsBytes(source.png);

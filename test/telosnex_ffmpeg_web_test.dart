@@ -3,7 +3,7 @@ library;
 
 import 'dart:typed_data';
 
-import 'package:image_ffmpeg/image_ffmpeg.dart';
+import 'package:telosnex_ffmpeg/telosnex_ffmpeg.dart';
 import 'package:test/test.dart';
 
 import 'support/browser_test_support.dart';
@@ -13,14 +13,14 @@ Future<Uint8List> _fetchFixture(String name) =>
 
 void main() {
   setUpAll(
-    () => ImageFfmpegWeb.workerUri = servedWorkerUri.replace(
+    () => TelosnexFfmpegWeb.workerUri = servedWorkerUri.replace(
       queryParameters: {'v': 'web-test-build'},
     ),
   );
-  tearDownAll(() => ImageFfmpegWeb.workerUri = null);
+  tearDownAll(() => TelosnexFfmpegWeb.workerUri = null);
 
   test('loads the Wasm worker and reports capabilities', () async {
-    final capabilities = await ImageFfmpeg.capabilities;
+    final capabilities = await TelosnexFfmpeg.capabilities;
     expect(capabilities.runtime, FfmpegRuntime.webAssembly);
     expect(capabilities.abiVersion, 5);
     expect(capabilities.canDecodeImage, isTrue);
@@ -32,12 +32,12 @@ void main() {
   test('probes and decodes the first animated WebP frame', () async {
     final bytes = await _fetchFixture('test_animated.webp');
 
-    final info = await ImageFfmpeg.probeImage(bytes);
+    final info = await TelosnexFfmpeg.probeImage(bytes);
     expect(info.format, ImageFormat.webp);
     expect((info.width, info.height), (800, 800));
     expect(info.hasAlpha, isTrue);
 
-    final image = await ImageFfmpeg.decodeImage(
+    final image = await TelosnexFfmpeg.decodeImage(
       bytes,
       maxWidth: 96,
       maxHeight: 96,
@@ -49,26 +49,26 @@ void main() {
   test('decode does not clobber the caller-visible input bytes', () async {
     final bytes = await _fetchFixture('test.jpg');
     final before = Uint8List.fromList(bytes);
-    await ImageFfmpeg.decodeImage(bytes, maxWidth: 32, maxHeight: 32);
+    await TelosnexFfmpeg.decodeImage(bytes, maxWidth: 32, maxHeight: 32);
     expect(bytes, before);
   });
 
   test('round-trips decode -> encodePng -> probe -> decode', () async {
     final jpeg = await _fetchFixture('test.jpg');
 
-    final image = await ImageFfmpeg.decodeImage(
+    final image = await TelosnexFfmpeg.decodeImage(
       jpeg,
       maxWidth: 64,
       maxHeight: 64,
     );
-    final png = await ImageFfmpeg.encodePng(image, compressionLevel: 6);
+    final png = await TelosnexFfmpeg.encodePng(image, compressionLevel: 6);
     expect(png.sublist(0, 4), [0x89, 0x50, 0x4e, 0x47]);
 
-    final info = await ImageFfmpeg.probeImage(png);
+    final info = await TelosnexFfmpeg.probeImage(png);
     expect(info.format, ImageFormat.png);
     expect((info.width, info.height), (image.width, image.height));
 
-    final decoded = await ImageFfmpeg.decodeImage(png);
+    final decoded = await TelosnexFfmpeg.decodeImage(png);
     expect((decoded.width, decoded.height), (image.width, image.height));
     expect(decoded.bytes, image.bytes);
   });
@@ -81,7 +81,7 @@ void main() {
     }
     final image = RgbaImage(width: 64, height: 64, stride: 256, bytes: bytes);
     for (final filter in ScaleFilter.values) {
-      final scaled = await ImageFfmpeg.scaleImage(
+      final scaled = await TelosnexFfmpeg.scaleImage(
         image,
         crop: const ImageCrop(x: 32, y: 0, width: 32, height: 64),
         width: 5,
@@ -97,19 +97,19 @@ void main() {
 
   test('encodes JPEG with quality and chroma options', () async {
     final source = await _fetchFixture('test.png');
-    final image = await ImageFfmpeg.decodeImage(
+    final image = await TelosnexFfmpeg.decodeImage(
       source,
       maxWidth: 64,
       maxHeight: 64,
     );
 
-    final jpeg = await ImageFfmpeg.encodeJpeg(
+    final jpeg = await TelosnexFfmpeg.encodeJpeg(
       image,
       quality: 90,
       chroma: JpegChroma.yuv444,
     );
     expect(jpeg.sublist(0, 3), [0xff, 0xd8, 0xff]);
-    final info = await ImageFfmpeg.probeImage(jpeg);
+    final info = await TelosnexFfmpeg.probeImage(jpeg);
     expect(info.format, ImageFormat.jpeg);
     expect((info.width, info.height), (image.width, image.height));
   });
@@ -121,15 +121,15 @@ void main() {
       stride: 8,
       bytes: Uint8List.fromList(const [255, 0, 0, 255, 0, 0, 255, 0]),
     );
-    final png = await ImageFfmpeg.encodePng(source);
+    final png = await TelosnexFfmpeg.encodePng(source);
 
-    final included = await ImageFfmpeg.decodeImageBoxAverage(
+    final included = await TelosnexFfmpeg.decodeImageBoxAverage(
       png,
       maxDimension: 1,
     );
     expect(included.bytes, [128, 0, 128, 128]);
 
-    final opaqueOnly = await ImageFfmpeg.decodeImageBoxAverage(
+    final opaqueOnly = await TelosnexFfmpeg.decodeImageBoxAverage(
       png,
       maxDimension: 1,
       alphaMode: BoxAverageAlphaMode.opaqueOnly,
@@ -146,8 +146,8 @@ void main() {
         for (var pixel = 0; pixel < 12; pixel++) ...[240, 241, 242, 255],
       ]),
     );
-    final png = await ImageFfmpeg.encodePng(source);
-    final filled = await ImageFfmpeg.fillRectangle(
+    final png = await TelosnexFfmpeg.encodePng(source);
+    final filled = await TelosnexFfmpeg.fillRectangle(
       png,
       rectangle: const ImageFillRect(
         x: 1,
@@ -158,7 +158,7 @@ void main() {
       ),
       output: const ImageOutput.png(),
     );
-    final decoded = await ImageFfmpeg.decodeImage(filled.bytes);
+    final decoded = await TelosnexFfmpeg.decodeImage(filled.bytes);
     expect(decoded.bytes.sublist(20, 28), [
       0x12,
       0x34,
@@ -174,7 +174,7 @@ void main() {
   test('transcodes with orientation, scale, and format change', () async {
     final source = await _fetchFixture('test_animated.webp');
 
-    final thumbnail = await ImageFfmpeg.transcodeImage(
+    final thumbnail = await TelosnexFfmpeg.transcodeImage(
       source,
       output: const ImageOutput.jpeg(quality: 80),
       maxWidth: 100,
@@ -188,7 +188,7 @@ void main() {
   test('rejects unrecognized bytes with status -6', () async {
     final garbage = Uint8List.fromList(List.generate(64, (i) => i * 7 & 0xff));
     await expectLater(
-      ImageFfmpeg.decodeImage(garbage),
+      TelosnexFfmpeg.decodeImage(garbage),
       throwsA(
         isA<FfmpegException>().having((error) => error.status, 'status', -6),
       ),
@@ -200,9 +200,9 @@ void main() {
     final jpeg = await _fetchFixture('test.jpg');
 
     final results = await Future.wait([
-      ImageFfmpeg.decodeImage(webp, maxWidth: 40, maxHeight: 40),
-      ImageFfmpeg.decodeImage(jpeg, maxWidth: 56, maxHeight: 56),
-      ImageFfmpeg.probeImage(webp).then((info) => info),
+      TelosnexFfmpeg.decodeImage(webp, maxWidth: 40, maxHeight: 40),
+      TelosnexFfmpeg.decodeImage(jpeg, maxWidth: 56, maxHeight: 56),
+      TelosnexFfmpeg.probeImage(webp).then((info) => info),
     ]);
     expect(((results[0] as RgbaImage).width), 40);
     expect(((results[1] as RgbaImage).width), 56);
@@ -211,7 +211,7 @@ void main() {
 
   test('capabilities are shared page-wide', () async {
     expect(
-      identical(await ImageFfmpeg.capabilities, await ImageFfmpeg.capabilities),
+      identical(await TelosnexFfmpeg.capabilities, await TelosnexFfmpeg.capabilities),
       isTrue,
     );
   });

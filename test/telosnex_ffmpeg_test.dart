@@ -2,22 +2,22 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:image_ffmpeg/image_ffmpeg.dart';
+import 'package:telosnex_ffmpeg/telosnex_ffmpeg.dart';
 import 'package:test/test.dart';
 
 void main() {
   test('capabilities are initialized lazily and shared', () async {
     expect(
-      identical(await ImageFfmpeg.capabilities, await ImageFfmpeg.capabilities),
+      identical(await TelosnexFfmpeg.capabilities, await TelosnexFfmpeg.capabilities),
       isTrue,
     );
   });
 
   test('loads and validates the native code asset ABI', () async {
-    final capabilities = await ImageFfmpeg.capabilities;
+    final capabilities = await TelosnexFfmpeg.capabilities;
     expect(capabilities.runtime, FfmpegRuntime.native);
     expect(capabilities.abiVersion, 5);
-    expect(capabilities.buildInfo, contains('image_ffmpeg ABI 5'));
+    expect(capabilities.buildInfo, contains('telosnex_ffmpeg ABI 5'));
   });
 
   test('package wire values are explicit and checked', () {
@@ -35,7 +35,7 @@ void main() {
   });
 
   test('bundles the production FFmpeg capability', () async {
-    final capabilities = await ImageFfmpeg.capabilities;
+    final capabilities = await TelosnexFfmpeg.capabilities;
     expect(capabilities.canDecodeImage, isTrue);
     expect(capabilities.canEncodeJpeg, isTrue);
     expect(capabilities.canEncodePng, isTrue);
@@ -47,12 +47,12 @@ void main() {
       'test/fixtures/image_formats/sources/test_animated.webp',
     ).readAsBytes();
 
-    final info = await ImageFfmpeg.probeImage(bytes);
+    final info = await TelosnexFfmpeg.probeImage(bytes);
     expect(info.format, ImageFormat.webp);
     expect((info.width, info.height), (800, 800));
     expect(info.hasAlpha, isTrue);
 
-    final image = await ImageFfmpeg.decodeImage(
+    final image = await TelosnexFfmpeg.decodeImage(
       bytes,
       maxWidth: 96,
       maxHeight: 96,
@@ -66,7 +66,7 @@ void main() {
       'iVBORw0KGgoAAAANSUhEUgAAAAQAAAACCAIAAADwyuo0AAAACXBIWXMAAAABAAAA'
       'AQBPJcTWAAAAEElEQVR4nGP4w8AARwzIHABuWgfhm8LBSgAAAABJRU5ErkJggg==',
     );
-    final image = await ImageFfmpeg.decodeImage(png, maxWidth: 2, maxHeight: 2);
+    final image = await TelosnexFfmpeg.decodeImage(png, maxWidth: 2, maxHeight: 2);
     expect((image.width, image.height), (2, 1));
     expect(image.bytes.length, 8);
 
@@ -79,7 +79,7 @@ void main() {
       'AAATY29scm5jbHgAAgACAAIAAAAAF2lwbWEAAAAAAAAAAQABBAECgwQAAAAjbWRh'
       'dAoFGAQ7YBAyEhgAAABQAABAA1Lt5xf080WmIA==',
     );
-    final avifImage = await ImageFfmpeg.decodeImage(
+    final avifImage = await TelosnexFfmpeg.decodeImage(
       avif,
       maxWidth: 2,
       maxHeight: 2,
@@ -100,7 +100,7 @@ void main() {
       'CgUYET92FTISFkAYYUC13uQdZggHNJ0zABRAEgAKBTgRP3YJMioWQAYYYYUAvKyX'
       'N6bT7I/szENB5h6dvRcbHyUW2xJMCWIeAeBeCdeJz4A=',
     );
-    final alphaImage = await ImageFfmpeg.decodeImage(
+    final alphaImage = await TelosnexFfmpeg.decodeImage(
       alphaAvif,
       maxWidth: 16,
       maxHeight: 16,
@@ -121,7 +121,7 @@ void main() {
       'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////wAAAAAAAAAA'
       'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
     );
-    final psdImage = await ImageFfmpeg.decodeImage(psd);
+    final psdImage = await TelosnexFfmpeg.decodeImage(psd);
     expect((psdImage.width, psdImage.height), (4, 2));
     expect(psdImage.bytes.length, 32);
     expect(psdImage.bytes.sublist(0, 4), [255, 0, 0, 255]);
@@ -133,7 +133,7 @@ void main() {
       'AAAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAP8AAP8AAP8AAAD/AAD/AAD/AAD/'
       'gAAAABAAAAA=',
     );
-    final icoImage = await ImageFfmpeg.decodeImage(ico);
+    final icoImage = await TelosnexFfmpeg.decodeImage(ico);
     expect((icoImage.width, icoImage.height), (4, 2));
     expect(icoImage.bytes.length, 32);
     expect(
@@ -142,7 +142,7 @@ void main() {
     );
 
     await expectLater(
-      ImageFfmpeg.decodeImage(Uint8List.fromList('not an image'.codeUnits)),
+      TelosnexFfmpeg.decodeImage(Uint8List.fromList('not an image'.codeUnits)),
       throwsA(
         isA<FfmpegException>().having((error) => error.status, 'status', -6),
       ),
@@ -181,19 +181,19 @@ void main() {
         255,
       ]),
     );
-    final jpeg = await ImageFfmpeg.encodeJpeg(
+    final jpeg = await TelosnexFfmpeg.encodeJpeg(
       source,
       quality: 100,
       chroma: JpegChroma.yuv444,
     );
-    final decodedJpeg = await ImageFfmpeg.decodeImage(jpeg);
+    final decodedJpeg = await TelosnexFfmpeg.decodeImage(jpeg);
     for (var orientation = 1; orientation <= 8; orientation++) {
       final oriented = _withExifOrientation(jpeg, orientation);
-      final baked = await ImageFfmpeg.transcodeImage(
+      final baked = await TelosnexFfmpeg.transcodeImage(
         oriented,
         output: const ImageOutput.png(),
       );
-      final bakedRgba = await ImageFfmpeg.decodeImage(baked.bytes);
+      final bakedRgba = await TelosnexFfmpeg.decodeImage(baked.bytes);
       final expected = _orientRgba(decodedJpeg, orientation);
       expect(
         (bakedRgba.width, bakedRgba.height),
@@ -203,7 +203,7 @@ void main() {
     }
 
     final orientedJpeg = _withExifOrientation(jpeg, 6);
-    final info = await ImageFfmpeg.probeImage(orientedJpeg);
+    final info = await TelosnexFfmpeg.probeImage(orientedJpeg);
     expect(info.format, ImageFormat.jpeg);
     expect((info.width, info.height), (3, 2));
     expect((info.displayWidth, info.displayHeight), (2, 3));
@@ -211,7 +211,7 @@ void main() {
     expect(info.frameCount, 1);
     expect(info.hasAlpha, false);
 
-    final transcoded = await ImageFfmpeg.transcodeImage(
+    final transcoded = await TelosnexFfmpeg.transcodeImage(
       orientedJpeg,
       output: const ImageOutput.png(compressionLevel: 9),
       crop: const ImageCrop(x: 0, y: 1, width: 2, height: 2),
@@ -222,8 +222,8 @@ void main() {
     expect((transcoded.width, transcoded.height), (1, 1));
     expect(transcoded.bytes.sublist(0, 8), [137, 80, 78, 71, 13, 10, 26, 10]);
 
-    final png = await ImageFfmpeg.encodePng(source);
-    final passthrough = await ImageFfmpeg.transcodeImage(
+    final png = await TelosnexFfmpeg.encodePng(source);
+    final passthrough = await TelosnexFfmpeg.transcodeImage(
       png,
       output: const ImageOutput.png(),
       passthroughIfUnchanged: true,
@@ -231,7 +231,7 @@ void main() {
     expect(passthrough.bytes, png);
     expect((passthrough.width, passthrough.height), (3, 2));
 
-    final fusedJpeg = await ImageFfmpeg.transcodeImage(
+    final fusedJpeg = await TelosnexFfmpeg.transcodeImage(
       png,
       output: const ImageOutput.jpeg(quality: 90, chroma: JpegChroma.yuv444),
     );
@@ -288,17 +288,17 @@ void main() {
       ]),
     );
 
-    final png = await ImageFfmpeg.encodePng(rgba, compressionLevel: 9);
+    final png = await TelosnexFfmpeg.encodePng(rgba, compressionLevel: 9);
     expect(png.sublist(0, 8), [137, 80, 78, 71, 13, 10, 26, 10]);
-    final pngRoundTrip = await ImageFfmpeg.decodeImage(png);
+    final pngRoundTrip = await TelosnexFfmpeg.decodeImage(png);
     expect((pngRoundTrip.width, pngRoundTrip.height), (4, 2));
     expect(pngRoundTrip.bytes, [
       ...rgba.bytes.sublist(0, 16),
       ...rgba.bytes.sublist(20, 36),
     ]);
 
-    final jpeg = await ImageFfmpeg.encodeJpeg(rgba, quality: 80);
-    final jpeg444 = await ImageFfmpeg.encodeJpeg(
+    final jpeg = await TelosnexFfmpeg.encodeJpeg(rgba, quality: 80);
+    final jpeg444 = await TelosnexFfmpeg.encodeJpeg(
       rgba,
       quality: 80,
       chroma: JpegChroma.yuv444,
@@ -307,7 +307,7 @@ void main() {
     expect(_jpegSampling(jpeg444).toSet(), hasLength(1));
     expect(jpeg.sublist(0, 2), [0xff, 0xd8]);
     expect(jpeg.sublist(jpeg.length - 2), [0xff, 0xd9]);
-    final jpegRoundTrip = await ImageFfmpeg.decodeImage(jpeg);
+    final jpegRoundTrip = await TelosnexFfmpeg.decodeImage(jpeg);
     expect((jpegRoundTrip.width, jpegRoundTrip.height), (4, 2));
     expect([
       for (var index = 3; index < jpegRoundTrip.bytes.length; index += 4)
@@ -322,16 +322,16 @@ void main() {
         for (var pixel = 0; pixel < 16 * 16; pixel++) ...[255, 0, 0, 0],
       ]),
     );
-    final flattened = await ImageFfmpeg.decodeImage(
-      await ImageFfmpeg.encodeJpeg(transparentRed),
+    final flattened = await TelosnexFfmpeg.decodeImage(
+      await TelosnexFfmpeg.encodeJpeg(transparentRed),
     );
     expect([
       for (var index = 0; index < flattened.bytes.length; index += 4)
         ...flattened.bytes.sublist(index, index + 3),
     ], everyElement(greaterThanOrEqualTo(250)));
 
-    final redBackground = await ImageFfmpeg.decodeImage(
-      await ImageFfmpeg.encodeJpeg(
+    final redBackground = await TelosnexFfmpeg.decodeImage(
+      await TelosnexFfmpeg.encodeJpeg(
         transparentRed,
         chroma: JpegChroma.yuv444,
         backgroundColor: 0xffff0000,
@@ -367,7 +367,7 @@ void main() {
 
     test('copies a crop of the output size exactly', () async {
       final source = halves(8, 4);
-      final scaled = await ImageFfmpeg.scaleImage(
+      final scaled = await TelosnexFfmpeg.scaleImage(
         source,
         crop: const ImageCrop(x: 2, y: 1, width: 4, height: 2),
         width: 4,
@@ -386,7 +386,7 @@ void main() {
     });
 
     test('crops before scaling', () async {
-      final scaled = await ImageFfmpeg.scaleImage(
+      final scaled = await TelosnexFfmpeg.scaleImage(
         halves(64, 64),
         crop: const ImageCrop(x: 32, y: 0, width: 32, height: 64),
         width: 5,
@@ -402,7 +402,7 @@ void main() {
     test('scales to any size with every filter', () async {
       for (final filter in ScaleFilter.values) {
         for (final (width, height) in [(3, 7), (100, 30)]) {
-          final scaled = await ImageFfmpeg.scaleImage(
+          final scaled = await TelosnexFfmpeg.scaleImage(
             halves(40, 20),
             width: width,
             height: height,
@@ -430,7 +430,7 @@ void main() {
         bytes.setAll(i * 4, [v, v, v, 255]);
       }
       for (final filter in ScaleFilter.values) {
-        final scaled = await ImageFfmpeg.scaleImage(
+        final scaled = await TelosnexFfmpeg.scaleImage(
           RgbaImage(
             width: width,
             height: height,
@@ -452,15 +452,15 @@ void main() {
     test('rejects invalid geometry', () async {
       final source = halves(8, 4);
       expect(
-        () => ImageFfmpeg.scaleImage(source, width: 0, height: 4),
+        () => TelosnexFfmpeg.scaleImage(source, width: 0, height: 4),
         throwsArgumentError,
       );
       expect(
-        () => ImageFfmpeg.scaleImage(source, width: 4, height: -1),
+        () => TelosnexFfmpeg.scaleImage(source, width: 4, height: -1),
         throwsArgumentError,
       );
       await expectLater(
-        ImageFfmpeg.scaleImage(
+        TelosnexFfmpeg.scaleImage(
           source,
           crop: const ImageCrop(x: 6, y: 0, width: 4, height: 4),
           width: 4,
@@ -480,8 +480,8 @@ void main() {
         for (var pixel = 0; pixel < 24; pixel++) ...[200, 210, 220, 255],
       ]),
     );
-    final png = await ImageFfmpeg.encodePng(source);
-    final filled = await ImageFfmpeg.fillRectangle(
+    final png = await TelosnexFfmpeg.encodePng(source);
+    final filled = await TelosnexFfmpeg.fillRectangle(
       png,
       rectangle: const ImageFillRect(
         x: 2,
@@ -497,7 +497,7 @@ void main() {
       (6, 4, ImageFormat.png),
     );
 
-    final decoded = await ImageFfmpeg.decodeImage(filled.bytes);
+    final decoded = await TelosnexFfmpeg.decodeImage(filled.bytes);
     for (var y = 0; y < decoded.height; y++) {
       for (var x = 0; x < decoded.width; x++) {
         final offset = y * decoded.stride + x * 4;
@@ -512,7 +512,7 @@ void main() {
     }
 
     await expectLater(
-      ImageFfmpeg.fillRectangle(
+      TelosnexFfmpeg.fillRectangle(
         png,
         rectangle: const ImageFillRect(
           x: 5,
@@ -536,16 +536,16 @@ void main() {
       stride: 8,
       bytes: Uint8List.fromList(const [255, 0, 0, 255, 0, 0, 255, 0]),
     );
-    final png = await ImageFfmpeg.encodePng(source);
+    final png = await TelosnexFfmpeg.encodePng(source);
 
-    final included = await ImageFfmpeg.decodeImageBoxAverage(
+    final included = await TelosnexFfmpeg.decodeImageBoxAverage(
       png,
       maxDimension: 1,
     );
     expect((included.width, included.height, included.stride), (1, 1, 4));
     expect(included.bytes, [128, 0, 128, 128]);
 
-    final opaqueOnly = await ImageFfmpeg.decodeImageBoxAverage(
+    final opaqueOnly = await TelosnexFfmpeg.decodeImageBoxAverage(
       png,
       maxDimension: 1,
       alphaMode: BoxAverageAlphaMode.opaqueOnly,
@@ -570,11 +570,11 @@ void main() {
           ],
       ]),
     );
-    final png = await ImageFfmpeg.encodePng(source);
-    final decoded = await ImageFfmpeg.decodeImage(png);
+    final png = await TelosnexFfmpeg.encodePng(source);
+    final decoded = await TelosnexFfmpeg.decodeImage(png);
 
     for (final alphaMode in BoxAverageAlphaMode.values) {
-      final actual = await ImageFfmpeg.decodeImageBoxAverage(
+      final actual = await TelosnexFfmpeg.decodeImageBoxAverage(
         png,
         maxDimension: 3,
         alphaMode: alphaMode,
@@ -606,9 +606,9 @@ void main() {
           ],
       ]),
     );
-    final png = await ImageFfmpeg.encodePng(source);
-    final jpeg420 = await ImageFfmpeg.encodeJpeg(source, quality: 100);
-    final jpeg444 = await ImageFfmpeg.encodeJpeg(
+    final png = await TelosnexFfmpeg.encodePng(source);
+    final jpeg420 = await TelosnexFfmpeg.encodeJpeg(source, quality: 100);
+    final jpeg444 = await TelosnexFfmpeg.encodeJpeg(
       source,
       quality: 100,
       chroma: JpegChroma.yuv444,
@@ -619,10 +619,10 @@ void main() {
       (format: 'jpeg420', encoded: jpeg420),
       (format: 'jpeg444', encoded: jpeg444),
     ]) {
-      final decoded = await ImageFfmpeg.decodeImage(encoded);
+      final decoded = await TelosnexFfmpeg.decodeImage(encoded);
       for (final maxDimension in [43, 200]) {
         for (final alphaMode in BoxAverageAlphaMode.values) {
-          final actual = await ImageFfmpeg.decodeImageBoxAverage(
+          final actual = await TelosnexFfmpeg.decodeImageBoxAverage(
             encoded,
             maxDimension: maxDimension,
             alphaMode: alphaMode,
@@ -657,9 +657,9 @@ void main() {
 
     for (final source in sources) {
       final encoded = await source.readAsBytes();
-      final decoded = await ImageFfmpeg.decodeImage(encoded);
+      final decoded = await TelosnexFfmpeg.decodeImage(encoded);
       for (final alphaMode in BoxAverageAlphaMode.values) {
-        final actual = await ImageFfmpeg.decodeImageBoxAverage(
+        final actual = await TelosnexFfmpeg.decodeImageBoxAverage(
           encoded,
           maxDimension: 31,
           alphaMode: alphaMode,
@@ -693,11 +693,11 @@ void main() {
             for (var x = 0; x < width; x++) ...[40, 60 + y, 90, 255],
         ]),
       );
-      final jpeg = await ImageFfmpeg.encodeJpeg(source, quality: 95);
+      final jpeg = await TelosnexFfmpeg.encodeJpeg(source, quality: 95);
 
       for (var run = 0; run < 3; run++) {
-        final decoded = await ImageFfmpeg.decodeImage(jpeg);
-        final boxed = await ImageFfmpeg.decodeImageBoxAverage(
+        final decoded = await TelosnexFfmpeg.decodeImage(jpeg);
+        final boxed = await TelosnexFfmpeg.decodeImageBoxAverage(
           jpeg,
           maxDimension: width,
         );
@@ -721,13 +721,13 @@ void main() {
   });
 
   test('validates arguments before entering the backend', () async {
-    expect(() => ImageFfmpeg.decodeImage(Uint8List(0)), throwsArgumentError);
+    expect(() => TelosnexFfmpeg.decodeImage(Uint8List(0)), throwsArgumentError);
     expect(
-      () => ImageFfmpeg.decodeImage(Uint8List(1), maxWidth: -1),
+      () => TelosnexFfmpeg.decodeImage(Uint8List(1), maxWidth: -1),
       throwsArgumentError,
     );
     expect(
-      () => ImageFfmpeg.decodeImageBoxAverage(Uint8List(1), maxDimension: 0),
+      () => TelosnexFfmpeg.decodeImageBoxAverage(Uint8List(1), maxDimension: 0),
       throwsArgumentError,
     );
 
@@ -738,23 +738,23 @@ void main() {
       bytes: Uint8List(4),
     );
     expect(
-      () => ImageFfmpeg.encodeJpeg(image, quality: 0),
+      () => TelosnexFfmpeg.encodeJpeg(image, quality: 0),
       throwsArgumentError,
     );
     expect(
-      () => ImageFfmpeg.encodeJpeg(image, quality: 101),
+      () => TelosnexFfmpeg.encodeJpeg(image, quality: 101),
       throwsArgumentError,
     );
     expect(
-      () => ImageFfmpeg.encodePng(image, compressionLevel: -1),
+      () => TelosnexFfmpeg.encodePng(image, compressionLevel: -1),
       throwsArgumentError,
     );
     expect(
-      () => ImageFfmpeg.encodePng(image, compressionLevel: 10),
+      () => TelosnexFfmpeg.encodePng(image, compressionLevel: 10),
       throwsArgumentError,
     );
     expect(
-      () => ImageFfmpeg.transcodeImage(
+      () => TelosnexFfmpeg.transcodeImage(
         Uint8List(1),
         output: const ImageOutput.jpeg(quality: 0),
       ),

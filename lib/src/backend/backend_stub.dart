@@ -14,7 +14,7 @@ final class _UnsupportedBackend implements FfmpegBackend {
   FfmpegCapabilities get capabilities => const FfmpegCapabilities(
     runtime: FfmpegRuntime.unsupported,
     abiVersion: 0,
-    buildInfo: 'No image_ffmpeg backend for this platform',
+    buildInfo: 'No telosnex_ffmpeg backend for this platform',
     canDecodeImage: false,
   );
 

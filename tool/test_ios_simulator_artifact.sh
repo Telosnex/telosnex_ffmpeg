@@ -12,7 +12,7 @@ case "$(uname -m)" in
   x86_64) arch_name=x86_64; target=ios-x64-iphonesimulator; minimum=13.0 ;;
   *) echo "Unsupported host architecture: $(uname -m)" >&2; exit 1 ;;
 esac
-artifact="$root/build/native_artifacts/$target/libimage_ffmpeg.dylib"
+artifact="$root/build/native_artifacts/$target/libtelosnex_ffmpeg.dylib"
 [[ -f "$artifact" ]] || (cd "$root" && dart run tool/prebuilt_artifacts.dart "$target")
 
 devices_json="$(xcrun simctl list devices available -j)"
@@ -31,7 +31,7 @@ d=candidates[0][2]; print(d["udid"],d.get("state","Shutdown"))
 ' <<<"$devices_json")
 booted_here=false
 cleanup() {
-  if [[ "$booted_here" == true && "${IMAGE_FFMPEG_KEEP_SIMULATOR_BOOTED:-0}" != 1 ]]; then
+  if [[ "$booted_here" == true && "${TELOSNEX_FFMPEG_KEEP_SIMULATOR_BOOTED:-0}" != 1 ]]; then
     xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
   fi
 }
@@ -46,8 +46,8 @@ xcrun --sdk iphonesimulator clang -std=c11 -O2 -Wall -Wextra -Werror \
   -arch "$arch_name" -mios-simulator-version-min="$minimum" -isysroot "$sdk" \
   -I"$root/src" "$root/tool/support/abi_boundary_test.c" "$artifact" \
   -Wl,-rpath,@executable_path -o "$build/abi_boundary_test"
-cp "$artifact" "$build/libimage_ffmpeg.dylib"
+cp "$artifact" "$build/libtelosnex_ffmpeg.dylib"
 codesign -s - --force "$build/abi_boundary_test" \
-  "$build/libimage_ffmpeg.dylib" >/dev/null
+  "$build/libtelosnex_ffmpeg.dylib" >/dev/null
 xcrun simctl spawn "$udid" "$build/abi_boundary_test" --quick
 echo "PASS: $target library on simulator $udid"

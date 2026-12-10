@@ -33,7 +33,7 @@ invalidate expectations require `v2`, not silent golden movement.
 ```bash
 dart run tool/render_synthetic_operation.dart --list
 dart run tool/render_synthetic_operation.dart \
-  v1/crop-bottom-right /tmp/image_ffmpeg_case
+  v1/crop-bottom-right /tmp/telosnex_ffmpeg_case
 ```
 
 The output directory contains `source.png`, `actual.png`, and—where an

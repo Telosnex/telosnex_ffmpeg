@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:image_ffmpeg/image_ffmpeg.dart';
+import 'package:telosnex_ffmpeg/telosnex_ffmpeg.dart';
 import 'package:image/image.dart' as img;
 
 const _fixtureRoot = '../test/fixtures/image_formats';
@@ -21,7 +21,7 @@ const _fixtures = {
 };
 
 Future<void> main() async {
-  if (!(await ImageFfmpeg.capabilities).canDecodeImage) {
+  if (!(await TelosnexFfmpeg.capabilities).canDecodeImage) {
     throw StateError('This tool requires the native linked-FFmpeg harness.');
   }
 
@@ -29,7 +29,7 @@ Future<void> main() async {
     final encoded = await File(
       '$_fixtureRoot/sources/${entry.key}',
     ).readAsBytes();
-    final decoded = await ImageFfmpeg.decodeImage(encoded);
+    final decoded = await TelosnexFfmpeg.decodeImage(encoded);
     final image = img.Image.fromBytes(
       width: decoded.width,
       height: decoded.height,

@@ -1,11 +1,11 @@
 {
-    "name": "image_ffmpeg_example",
-    "short_name": "image_ffmpeg_example",
+    "name": "telosnex_ffmpeg_example",
+    "short_name": "telosnex_ffmpeg_example",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "Demonstrates how to use the image_ffmpeg package.",
+    "description": "Demonstrates how to use the telosnex_ffmpeg package.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

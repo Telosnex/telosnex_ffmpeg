@@ -28,7 +28,7 @@ Future<void> main() async {
         '-mmacosx-version-min=12',
         '-Isrc',
         'tool/support/abi_boundary_test.c',
-        '$dir/libimage_ffmpeg.dylib',
+        '$dir/libtelosnex_ffmpeg.dylib',
         '-Wl,-rpath,$dir',
         '-o',
         test,
@@ -43,7 +43,7 @@ Future<void> main() async {
         '-Isrc',
         'tool/support/abi_boundary_test.c',
         '-L$dir',
-        '-limage_ffmpeg',
+        '-ltelosnex_ffmpeg',
         '-pthread',
         '-Wl,-rpath,$dir',
         '-o',
@@ -57,7 +57,7 @@ Future<void> main() async {
   if (target == 'linux-x64') {
     final symbols = await _run('objdump', [
       '-T',
-      '$dir/libimage_ffmpeg.so',
+      '$dir/libtelosnex_ffmpeg.so',
     ], quiet: true);
     final versions = {
       for (final m in RegExp(r'GLIBC_([0-9.]+)').allMatches(symbols)) m[1]!,

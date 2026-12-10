@@ -5,8 +5,8 @@ import 'dart:async';
 import 'dart:js_interop';
 
 import 'package:test/test.dart';
-import 'package:image_ffmpeg/src/backend/backend_web.dart';
-import 'package:image_ffmpeg/src/web_runtime.g.dart';
+import 'package:telosnex_ffmpeg/src/backend/backend_web.dart';
+import 'package:telosnex_ffmpeg/src/web_runtime.g.dart';
 
 /// kiln ADR 002 D7 and I3: every web runtime file loads with the
 /// query `v=<webRuntimeVersion>`, so a browser does not use a cached file of
@@ -16,7 +16,7 @@ void main() {
     const base = 'https://app.example/sub/';
     expect(
       resolveWorkerUrl(base, null).toString(),
-      '${base}kiln/image_ffmpeg/image_ffmpeg_worker.mjs'
+      '${base}kiln/telosnex_ffmpeg/telosnex_ffmpeg_worker.mjs'
       '?v=$webRuntimeVersion',
     );
     expect(resolveWorkerUrl(base, Uri.parse('w/x.mjs?a=1')).queryParameters, {
@@ -32,7 +32,7 @@ void main() {
   test('the worker loads every file with the webVersion query', () async {
     final url = resolveWorkerUrl(
       _baseUri,
-      Uri.parse('packages/image_ffmpeg/web/image_ffmpeg_worker.mjs'),
+      Uri.parse('packages/telosnex_ffmpeg/web/telosnex_ffmpeg_worker.mjs'),
     );
     final worker = _Worker(url.toString().toJS, _WorkerOptions(type: 'module'));
     try {
@@ -43,18 +43,18 @@ void main() {
                 .toDart)
           name.toDart,
       ];
-      final loaded = urls.where((u) => u.contains('/image_ffmpeg_')).toList();
+      final loaded = urls.where((u) => u.contains('/telosnex_ffmpeg_')).toList();
       // Safari lists no resource entry for the .mjs modules when the whole
       // suite runs (earlier files loaded them; likely its memory cache).
       // There, only the .wasm is required. Every listed file needs ?v=.
       final names = loaded.map((u) => Uri.parse(u).pathSegments.last).toSet();
       final all = {
-        'image_ffmpeg_module.mjs',
-        'image_ffmpeg_loader.mjs',
-        'image_ffmpeg_module.wasm',
+        'telosnex_ffmpeg_module.mjs',
+        'telosnex_ffmpeg_loader.mjs',
+        'telosnex_ffmpeg_module.wasm',
       };
       if (_isSafari) {
-        expect(names, containsAll({'image_ffmpeg_module.wasm'}));
+        expect(names, containsAll({'telosnex_ffmpeg_module.wasm'}));
         expect(names.difference(all), isEmpty);
       } else {
         expect(names, all);

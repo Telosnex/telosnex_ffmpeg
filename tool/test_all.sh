@@ -5,21 +5,21 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 
 browser_tests=(
-  test/image_ffmpeg_web_bad_worker_test.dart
-  test/image_ffmpeg_web_test.dart
-  test/image_ffmpeg_web_runtime_files_test.dart
-  test/image_ffmpeg_web_pool_test.dart
-  test/image_ffmpeg_web_serial_pool_test.dart
-  test/image_ffmpeg_web_corpus_test.dart
-  test/image_ffmpeg_synthetic_operation_test.dart
+  test/telosnex_ffmpeg_web_bad_worker_test.dart
+  test/telosnex_ffmpeg_web_test.dart
+  test/telosnex_ffmpeg_web_runtime_files_test.dart
+  test/telosnex_ffmpeg_web_pool_test.dart
+  test/telosnex_ffmpeg_web_serial_pool_test.dart
+  test/telosnex_ffmpeg_web_corpus_test.dart
+  test/telosnex_ffmpeg_synthetic_operation_test.dart
 )
 
 dart analyze
 dart run tool/verify_artifacts.dart
 dart run kiln:check
 # The browser tests load the web files from lib/web/ (kiln ADR 002
-# D13). Set IMAGE_FFMPEG_WEB_FROM to a tool/kiln/build_web.dart output to use it.
-dart run kiln:web install-dev ${IMAGE_FFMPEG_WEB_FROM:+--from "$IMAGE_FFMPEG_WEB_FROM"}
+# D13). Set TELOSNEX_FFMPEG_WEB_FROM to a tool/kiln/build_web.dart output to use it.
+dart run kiln:web install-dev ${TELOSNEX_FFMPEG_WEB_FROM:+--from "$TELOSNEX_FFMPEG_WEB_FROM"}
 dart run tool/update_browser_corpus_manifest.dart --check
 dart test -r compact
 if [[ -d native_test ]]; then
@@ -38,7 +38,7 @@ dart test -p chrome --compiler dart2js -j 1 -r compact "${browser_tests[@]}"
 # process-memory pressure from hiding results as generic browser disconnects.
 dart test -p chrome --compiler dart2wasm -j 1 -r compact "${browser_tests[@]}"
 
-if [[ "$(uname -s)" == Darwin && "${IMAGE_FFMPEG_SKIP_SAFARI:-0}" != 1 ]]; then
+if [[ "$(uname -s)" == Darwin && "${TELOSNEX_FFMPEG_SKIP_SAFARI:-0}" != 1 ]]; then
   dart test -p safari --compiler dart2js -j 1 -r compact "${browser_tests[@]}"
 fi
 
@@ -47,7 +47,7 @@ if [[ "$(uname -s)" == Darwin ]]; then
   tool/test_native_sanitizers.sh
 fi
 
-if [[ "${IMAGE_FFMPEG_FULL_RUNTIME_MATRIX:-0}" == 1 ]]; then
+if [[ "${TELOSNEX_FFMPEG_FULL_RUNTIME_MATRIX:-0}" == 1 ]]; then
   tool/test_linux_artifact_docker.sh linux-arm64
   tool/test_linux_artifact_docker.sh linux-x64
   tool/test_windows_artifact_wine.sh
