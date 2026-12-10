@@ -278,7 +278,11 @@ void main() {
       10,
     ]);
     await _expectStatus(TelosnexFfmpeg.probeImage(random), -6, 'random/probe');
-    await _expectStatus(TelosnexFfmpeg.decodeImage(random), -6, 'random/decode');
+    await _expectStatus(
+      TelosnexFfmpeg.decodeImage(random),
+      -6,
+      'random/decode',
+    );
     await _expectStatus(
       TelosnexFfmpeg.probeImage(malformedIco),
       -3,

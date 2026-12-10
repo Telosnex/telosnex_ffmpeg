@@ -37,6 +37,13 @@ abstract interface class FfmpegBackend {
     required ScaleFilter filter,
   });
 
+  Future<PcmAudio> decodeAudio(
+    Uint8List encoded, {
+    required int sampleRate,
+    required int channels,
+    required int maxSeconds,
+  });
+
   Future<EncodedImage> transcodeImage(
     Uint8List encoded, {
     required ImageOutput output,

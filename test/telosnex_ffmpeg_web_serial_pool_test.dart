@@ -71,7 +71,9 @@ void main() {
         isA<FfmpegException>().having((error) => error.status, 'status', -2),
       ),
     );
-    final queued = TelosnexFfmpeg.probeImage(_requestBytes(0, 83, [11, 12, 13]));
+    final queued = TelosnexFfmpeg.probeImage(
+      _requestBytes(0, 83, [11, 12, 13]),
+    );
 
     await failed;
     expect((await queued).width, 83);

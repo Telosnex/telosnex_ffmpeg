@@ -1,5 +1,6 @@
-/// Builds the telosnex_ffmpeg web runtime: the pinned libaom (AV1 decoder only)
-/// and FFmpeg as Wasm libraries, then the shim as one Emscripten ES module,
+/// Builds the telosnex_ffmpeg web runtime: the pinned libaom (AV1 decoder
+/// only), fdk-aac-free and FFmpeg as Wasm libraries, then the shim as one
+/// Emscripten ES module,
 /// telosnex_ffmpeg_module.mjs and telosnex_ffmpeg_module.wasm in --out.
 ///
 /// The kiln release workflow runs it in the pinned emscripten/emsdk:5.0.0
@@ -40,6 +41,8 @@ const _exportedFunctions = [
   '_telosnex_ffmpeg_encode_png_rgba',
   '_telosnex_ffmpeg_scale_rgba',
   '_telosnex_ffmpeg_transcode_image',
+  '_telosnex_ffmpeg_decode_audio_pcm16',
+  '_telosnex_ffmpeg_audio_release',
   '_telosnex_ffmpeg_image_release',
   '_telosnex_ffmpeg_buffer_release',
   '_telosnex_ffmpeg_encoded_image_release',
@@ -99,6 +102,7 @@ Future<void> main(List<String> args) async {
 
   await run(['bash', 'tool/fetch_aom.sh']);
   await run(['bash', 'tool/fetch_ffmpeg.sh']);
+  await run(['bash', 'tool/fetch_fdk_aac.sh']);
 
   // libaom: AV1 decoder only, no threads, no runtime CPU detection.
   final aomSource = '$root/third_party/aom';
@@ -148,11 +152,31 @@ Future<void> main(List<String> args) async {
     await File('$aomSource/aom/$header').copy('$aomPrefix/include/aom/$header');
   }
 
-  // FFmpeg: still-image decoders and the JPEG and PNG encoders.
+  // fdk-aac-free: the AAC-LC decoder of FFmpeg's libfdk_aac.
+  final fdkAacBuild = '$work/fdk-aac-wasm';
+  final fdkAacPrefix = '$fdkAacBuild/install';
+  await run([
+    'emcmake',
+    'cmake',
+    '-S',
+    '$root/tool/fdk_aac',
+    '-B',
+    fdkAacBuild,
+    '-DFDK_AAC_SOURCE=$root/third_party/fdk-aac',
+    '-DCMAKE_BUILD_TYPE=Release',
+    '-DCMAKE_INSTALL_PREFIX=$fdkAacPrefix',
+    '-DCMAKE_CXX_FLAGS=-O3',
+  ]);
+  await run(['cmake', '--build', fdkAacBuild, '--parallel', jobs]);
+  await run(['cmake', '--install', fdkAacBuild]);
+
+  // FFmpeg: still-image decoders, the JPEG and PNG encoders, and the audio
+  // decoders of tool/build_native_artifact.sh.
+  final audio = await _audioComponents(root);
   final ffmpegBuild = '$work/ffmpeg-wasm';
   final ffmpegPrefix = '$ffmpegBuild/install';
   await Directory(ffmpegBuild).create(recursive: true);
-  final ffmpegEnv = {'AOM_PREFIX': aomPrefix};
+  final ffmpegEnv = {'AOM_PREFIX': aomPrefix, 'FDK_AAC_PREFIX': fdkAacPrefix};
   await run(
     [
       'emconfigure',
@@ -168,7 +192,7 @@ Future<void> main(List<String> args) async {
       '--ar=emar',
       '--ranlib=emranlib',
       '--nm=emnm',
-      '--pkg-config=$root/tool/pkg_config_aom.sh',
+      '--pkg-config=$root/tool/pkg_config_pinned.sh',
       '--pkg-config-flags=--static',
       '--enable-static',
       '--disable-shared',
@@ -190,14 +214,18 @@ Future<void> main(List<String> args) async {
       '--disable-avdevice',
       '--disable-avfilter',
       '--enable-avformat',
-      '--disable-swresample',
+      '--enable-swresample',
       '--disable-everything',
       '--enable-libaom',
+      '--enable-libfdk_aac',
       '--enable-decoder=mjpeg,png,apng,webp,webp_anim,gif,bmp,tiff,psd,libaom_av1',
+      '--enable-decoder=${audio.decoders}',
       '--enable-encoder=mjpeg,png',
       '--enable-demuxer=image_jpeg_pipe,image_png_pipe,apng,image_webp_pipe,'
           'webp_anim,image_gif_pipe,image_bmp_pipe,image_tiff_pipe,'
           'image_psd_pipe,ico,mov',
+      '--enable-demuxer=${audio.demuxers}',
+      '--enable-parser=${audio.parsers}',
       '--enable-small',
       '--extra-cflags=-O3 -sUSE_ZLIB=1',
       '--extra-ldflags=-sUSE_ZLIB=1',
@@ -205,6 +233,25 @@ Future<void> main(List<String> args) async {
     cwd: ffmpegBuild,
     env: ffmpegEnv,
   );
+  // FFmpeg's own AAC decoders include HE-AAC, HE-AAC v2 and xHE-AAC, which
+  // are under patent. AAC decodes only through fdk-aac-free.
+  final components = await File(
+    '$ffmpegBuild/config_components.h',
+  ).readAsString();
+  for (final decoder in [
+    'AAC',
+    'AAC_FIXED',
+    'AAC_LATM',
+    'AAC_AT',
+    'AAC_MEDIACODEC',
+  ]) {
+    if (!components.contains('#define CONFIG_${decoder}_DECODER 0\n')) {
+      _fail("FFmpeg's $decoder decoder must stay disabled.");
+    }
+  }
+  if (!components.contains('#define CONFIG_LIBFDK_AAC_DECODER 1\n')) {
+    _fail('The libfdk_aac decoder is not enabled.');
+  }
   await run(
     [
       'emmake',
@@ -214,6 +261,7 @@ Future<void> main(List<String> args) async {
       'libavcodec/libavcodec.a',
       'libavutil/libavutil.a',
       'libswscale/libswscale.a',
+      'libswresample/libswresample.a',
     ],
     cwd: ffmpegBuild,
     env: ffmpegEnv,
@@ -233,7 +281,9 @@ Future<void> main(List<String> args) async {
     '$ffmpegPrefix/lib/libavformat.a',
     '$ffmpegPrefix/lib/libavcodec.a',
     '$ffmpegPrefix/lib/libswscale.a',
+    '$ffmpegPrefix/lib/libswresample.a',
     '$ffmpegPrefix/lib/libavutil.a',
+    '$fdkAacPrefix/lib/libfdk-aac.a',
     '$aomPrefix/lib/libaom.a',
     '-lm',
     '-O3',
@@ -257,6 +307,36 @@ Future<void> main(List<String> args) async {
     final bytes = await file.readAsBytes();
     stdout.writeln('  ${sha256.convert(bytes)}  ${bytes.length}  $name');
   }
+}
+
+final class _AudioComponents {
+  const _AudioComponents(this.decoders, this.demuxers, this.parsers);
+
+  final String decoders;
+  final String demuxers;
+  final String parsers;
+}
+
+/// The audio decoders, demuxers and parsers of tool/build_native_artifact.sh,
+/// so the web and native builds decode the same formats.
+Future<_AudioComponents> _audioComponents(String root) async {
+  final script = await File(
+    '$root/tool/build_native_artifact.sh',
+  ).readAsString();
+  String list(String name) {
+    final match = RegExp(
+      '^$name=([a-z0-9_,]+)\$',
+      multiLine: true,
+    ).firstMatch(script);
+    if (match == null) _fail('$name is missing in build_native_artifact.sh');
+    return match.group(1)!;
+  }
+
+  return _AudioComponents(
+    list('audio_decoders'),
+    list('audio_demuxers'),
+    list('audio_parsers'),
+  );
 }
 
 Map<String, String> _parse(List<String> args) {

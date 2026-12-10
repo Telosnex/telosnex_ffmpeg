@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "abi_boundary_aac_tone.h"
+
 #define CHECK(condition)                                                       \
   do {                                                                         \
     if (!(condition)) {                                                        \
@@ -25,6 +27,140 @@ static int known_malformed_status(int32_t status) {
   return status == TELOSNEX_FFMPEG_OK || status == TELOSNEX_FFMPEG_ERROR_DECODE ||
          status == TELOSNEX_FFMPEG_ERROR_UNSUPPORTED ||
          status == TELOSNEX_FFMPEG_ERROR_NOT_IMAGE;
+}
+
+static int known_audio_status(int32_t status) {
+  return status == TELOSNEX_FFMPEG_OK || status == TELOSNEX_FFMPEG_ERROR_DECODE ||
+         status == TELOSNEX_FFMPEG_ERROR_UNSUPPORTED ||
+         status == TELOSNEX_FFMPEG_ERROR_NOT_AUDIO;
+}
+
+// A failed decode leaves only the codec, which may name the refused stream.
+static void check_audio_empty(const telosnex_ffmpeg_audio *audio) {
+  CHECK(audio->data == NULL && audio->length == 0 && audio->sample_rate == 0 &&
+        audio->channels == 0 && audio->source_sample_rate == 0 &&
+        audio->source_channels == 0 && audio->truncated == 0);
+}
+
+// [seconds] of a 16-bit mono WAV at 11025 Hz: a square wave.
+static uint8_t *make_wav(uint32_t seconds, uint32_t *length) {
+  const uint32_t rate = 11025, samples = rate * seconds, data = samples * 2;
+  *length = 44 + data;
+  uint8_t *wav = (uint8_t *)calloc(1, *length);
+  CHECK(wav != NULL);
+  const uint32_t fields[] = {36 + data, 16, 1 | (1u << 16), rate, rate * 2,
+                             2 | (16u << 16), data};
+  memcpy(wav, "RIFF", 4);
+  memcpy(wav + 8, "WAVEfmt ", 8);
+  memcpy(wav + 36, "data", 4);
+  const uint32_t offsets[] = {4, 16, 20, 24, 28, 32, 40};
+  for (int i = 0; i < 7; i++) {
+    for (int b = 0; b < 4; b++) {
+      wav[offsets[i] + b] = (uint8_t)(fields[i] >> (8 * b));
+    }
+  }
+  for (uint32_t i = 0; i < samples; i++) {
+    const int16_t value = (i / 25) % 2 ? 8000 : -8000;
+    wav[44 + i * 2] = (uint8_t)value;
+    wav[45 + i * 2] = (uint8_t)((uint16_t)value >> 8);
+  }
+  return wav;
+}
+
+static void check_audio(int mutation_cases) {
+  uint32_t wav_length;
+  uint8_t *wav = make_wav(1, &wav_length);
+  telosnex_ffmpeg_audio audio = {0};
+
+  CHECK(telosnex_ffmpeg_decode_audio_pcm16(wav, wav_length, 16000, 1, 0,
+                                           &audio) == TELOSNEX_FFMPEG_OK);
+  CHECK(audio.codec == TELOSNEX_FFMPEG_AUDIO_CODEC_PCM &&
+        audio.sample_rate == 16000 && audio.channels == 1 &&
+        audio.source_sample_rate == 11025 && audio.source_channels == 1 &&
+        audio.truncated == 0);
+  // One second, give or take the resampler's edges.
+  CHECK(audio.length >= 31000 && audio.length <= 33000);
+  telosnex_ffmpeg_audio_release(&audio);
+  telosnex_ffmpeg_audio_release(&audio);
+  check_audio_empty(&audio);
+
+  CHECK(telosnex_ffmpeg_decode_audio_pcm16(kAdtsAacTone, sizeof(kAdtsAacTone),
+                                           8000, 2, 0, &audio) ==
+        TELOSNEX_FFMPEG_OK);
+  CHECK(audio.codec == TELOSNEX_FFMPEG_AUDIO_CODEC_AAC &&
+        audio.sample_rate == 8000 && audio.channels == 2 &&
+        audio.source_sample_rate == 22050 && audio.source_channels == 1);
+  // 0.4 s of tone plus the AAC priming and padding, at 8000 Hz stereo.
+  CHECK(audio.length >= 4 * 3000 && audio.length <= 4 * 5000);
+  int64_t energy = 0;
+  const int16_t *pcm = (const int16_t *)audio.data;
+  for (uint32_t i = 0; i < audio.length / 2; i++) energy += pcm[i] < 0 ? -pcm[i] : pcm[i];
+  CHECK(energy / (audio.length / 2) > 1000);
+  telosnex_ffmpeg_audio_release(&audio);
+
+  // max_seconds cuts three seconds at exactly one, and keeps all of them
+  // under a longer limit.
+  uint32_t long_length;
+  uint8_t *long_wav = make_wav(3, &long_length);
+  CHECK(telosnex_ffmpeg_decode_audio_pcm16(long_wav, long_length, 16000, 1, 1,
+                                           &audio) == TELOSNEX_FFMPEG_OK);
+  CHECK(audio.truncated == 1 && audio.length == 32000);
+  telosnex_ffmpeg_audio_release(&audio);
+  CHECK(telosnex_ffmpeg_decode_audio_pcm16(long_wav, long_length, 16000, 1, 5,
+                                           &audio) == TELOSNEX_FFMPEG_OK);
+  CHECK(audio.truncated == 0 && audio.length >= 95000);
+  telosnex_ffmpeg_audio_release(&audio);
+  free(long_wav);
+
+  memset(&audio, 0xa5, sizeof(audio));
+  CHECK(telosnex_ffmpeg_decode_audio_pcm16(NULL, 1, 16000, 1, 0, &audio) ==
+        TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT);
+  check_audio_empty(&audio);
+  CHECK(audio.codec == 0);
+  CHECK(telosnex_ffmpeg_decode_audio_pcm16(wav, wav_length, 7999, 1, 0,
+                                           &audio) ==
+        TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT);
+  CHECK(telosnex_ffmpeg_decode_audio_pcm16(wav, wav_length, 16000, 3, 0,
+                                           &audio) ==
+        TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT);
+  CHECK(telosnex_ffmpeg_decode_audio_pcm16(wav, wav_length, 16000, 1, 0,
+                                           NULL) ==
+        TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT);
+  const uint8_t not_audio[] = "this is not an audio file at all";
+  CHECK(telosnex_ffmpeg_decode_audio_pcm16(not_audio, sizeof(not_audio), 16000,
+                                           1, 0, &audio) ==
+        TELOSNEX_FFMPEG_ERROR_NOT_AUDIO);
+  check_audio_empty(&audio);
+
+  uint32_t state = 0x6a09e667u;
+  const uint8_t *sources[] = {wav, kAdtsAacTone};
+  const uint32_t lengths[] = {wav_length, (uint32_t)sizeof(kAdtsAacTone)};
+  uint8_t *mutation = (uint8_t *)malloc(wav_length);
+  CHECK(mutation != NULL);
+  for (int i = 0; i < mutation_cases; i++) {
+    const int source = i % 2;
+    uint32_t length = lengths[source];
+    memcpy(mutation, sources[source], length);
+    if (fuzz_next(&state) % 3 == 0) length = 1 + fuzz_next(&state) % length;
+    const uint32_t flips = 1 + fuzz_next(&state) % 16;
+    for (uint32_t f = 0; f < flips; f++) {
+      mutation[fuzz_next(&state) % length] ^= (uint8_t)(1 + fuzz_next(&state) % 255);
+    }
+    memset(&audio, 0xa5, sizeof(audio));
+    const int32_t status = telosnex_ffmpeg_decode_audio_pcm16(
+        mutation, length, 16000, 1 + (uint32_t)(i % 2), 0, &audio);
+    CHECK(known_audio_status(status));
+    if (status == TELOSNEX_FFMPEG_OK) {
+      CHECK(audio.data != NULL && audio.length > 0 &&
+            audio.length % (2 * audio.channels) == 0);
+    } else {
+      check_audio_empty(&audio);
+    }
+    telosnex_ffmpeg_audio_release(&audio);
+    check_audio_empty(&audio);
+  }
+  free(mutation);
+  free(wav);
 }
 
 static void check_image_zero(const telosnex_ffmpeg_image *image) {
@@ -331,7 +467,9 @@ int main(int argc, char **argv) {
   telosnex_ffmpeg_buffer_release(&png);
   check_buffer_zero(&jpeg);
   check_buffer_zero(&png);
+  check_audio(mutation_cases);
   printf("  positive PNG/JPEG/probe/decode/transcode ownership checks\n");
+  printf("  audio: WAV and AAC-LC decode, %d malformed cases\n", mutation_cases);
   printf("  malformed boundary corpus: %d deterministic cases\n",
          descriptor_cases + option_cases + mutation_cases);
   printf("PASS: telosnex_ffmpeg ABI boundary suite\n");

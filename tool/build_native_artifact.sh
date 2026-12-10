@@ -7,7 +7,15 @@ target="${1:-}"
 ffmpeg_commit=74e4393595cf2b5857f0da925c4e0dd74ea306e5
 aom_commit=b141d9c45db236335351c8a4b2a14b3ade27c937
 zlib_commit=99623ef7097352da7993ba614161fd6a311e046e
-profile_version=9
+fdk_aac_commit=9896ddc0d08bb3f764f01d5e372bec1c068ad8f5
+profile_version=10
+
+# Audio of telosnex_ffmpeg_decode_audio_pcm16, in addition to the image
+# formats. AAC decodes only with libfdk_aac (fdk-aac-free): AAC-LC, and the
+# AAC-LC core of HE-AAC and HE-AAC v2.
+audio_decoders=libfdk_aac,mp3float,opus,vorbis,flac,alac,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_f32le,pcm_f32be,pcm_f64le,pcm_u8,pcm_alaw,pcm_mulaw
+audio_demuxers=mp3,ogg,matroska,wav,w64,flac,aac,aiff,caf
+audio_parsers=aac,mpegaudio,opus,vorbis,flac
 
 usage() {
   cat >&2 <<'EOF'
@@ -26,9 +34,10 @@ standard Android SDK installation), and Linux/Windows targets use Linux
 compilers directly or the provided Docker wrappers.
 
 hook/build.dart runs this script for a source build and sets:
-  TELOSNEX_FFMPEG_FFMPEG_SOURCE, TELOSNEX_FFMPEG_AOM_SOURCE, TELOSNEX_FFMPEG_ZLIB_SOURCE
+  TELOSNEX_FFMPEG_FFMPEG_SOURCE, TELOSNEX_FFMPEG_AOM_SOURCE, TELOSNEX_FFMPEG_ZLIB_SOURCE,
+  TELOSNEX_FFMPEG_FDK_AAC_SOURCE
                              the pinned checkouts of native_artifacts/sources.json
-                             (default: ffmpeg, aom and zlib in
+                             (default: ffmpeg, aom, zlib and fdk-aac in
                              TELOSNEX_FFMPEG_THIRD_PARTY, default third_party)
   TELOSNEX_FFMPEG_BUILD_ROOT    intermediate files (default: build/native/<target>-v<profile>)
   TELOSNEX_FFMPEG_OUTPUT        the library (default: build/native_artifacts/<target>/<file>)
@@ -42,6 +51,7 @@ third_party="${TELOSNEX_FFMPEG_THIRD_PARTY:-$root/third_party}"
 ffmpeg_source="${TELOSNEX_FFMPEG_FFMPEG_SOURCE:-$third_party/ffmpeg}"
 aom_source="${TELOSNEX_FFMPEG_AOM_SOURCE:-$third_party/aom}"
 zlib_source="${TELOSNEX_FFMPEG_ZLIB_SOURCE:-$third_party/zlib}"
+fdk_aac_source="${TELOSNEX_FFMPEG_FDK_AAC_SOURCE:-$third_party/fdk-aac}"
 macos_version="${TELOSNEX_FFMPEG_MACOS_VERSION:-12.0}"
 ios_version="${TELOSNEX_FFMPEG_IOS_VERSION:-13.0}"
 
@@ -62,6 +72,7 @@ require_commit() {
 require_commit "$ffmpeg_source" "$ffmpeg_commit" FFmpeg
 require_commit "$aom_source" "$aom_commit" libaom
 require_commit "$zlib_source" "$zlib_commit" zlib
+require_commit "$fdk_aac_source" "$fdk_aac_commit" fdk-aac
 command -v cmake >/dev/null || { echo 'cmake is required' >&2; exit 1; }
 
 os=
@@ -298,6 +309,8 @@ zlib_build="$build_root/zlib"
 zlib_prefix="$zlib_build/install"
 aom_build="$build_root/aom"
 aom_prefix="$aom_build/install"
+fdk_aac_build="$build_root/fdk-aac"
+fdk_aac_prefix="$fdk_aac_build/install"
 ffmpeg_build="$build_root/ffmpeg"
 ffmpeg_prefix="$ffmpeg_build/install"
 artifact="${TELOSNEX_FFMPEG_OUTPUT:-$root/build/native_artifacts/$target/$output_name}"
@@ -368,12 +381,31 @@ if [[ ! -f "$aom_build/.telosnex_ffmpeg_complete" ]]; then
   touch "$aom_build/.telosnex_ffmpeg_complete"
 fi
 
+# fdk-aac-free: the AAC-LC decoder of FFmpeg's libfdk_aac. The fork has no
+# HE-AAC, HE-AAC v2 or xHE-AAC tools; tool/fdk_aac/CMakeLists.txt fails if
+# they are present.
+if [[ ! -f "$fdk_aac_build/.telosnex_ffmpeg_complete" ]]; then
+  rm -rf "$fdk_aac_build"
+  cmake -S "$root/tool/fdk_aac" -B "$fdk_aac_build" \
+    -DFDK_AAC_SOURCE="$fdk_aac_source" \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX="$fdk_aac_prefix" \
+    -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+    -DCMAKE_CXX_COMPILER="$cxx" \
+    -DCMAKE_CXX_FLAGS="$common_cflags" \
+    "${cmake_platform_args[@]}"
+  cmake --build "$fdk_aac_build" --parallel "$jobs"
+  cmake --install "$fdk_aac_build"
+  touch "$fdk_aac_build/.telosnex_ffmpeg_complete"
+fi
+
 # The direct build directory is reused across FFmpeg pin updates.
 ffmpeg_complete="$ffmpeg_build/.telosnex_ffmpeg_complete-$ffmpeg_commit"
 if [[ ! -f "$ffmpeg_complete" ]]; then
   rm -rf "$ffmpeg_build"
   mkdir -p "$ffmpeg_build"
   export AOM_PREFIX="$aom_prefix"
+  export FDK_AAC_PREFIX="$fdk_aac_prefix"
   (
     cd "$ffmpeg_build"
     "$ffmpeg_source/configure" \
@@ -381,23 +413,37 @@ if [[ ! -f "$ffmpeg_complete" ]]; then
       "${configure_platform_args[@]}" \
       --cc="$cc" --cxx="$cxx" --ar="$ar" --ranlib="$ranlib" \
       --host-cc="$host_cc" \
-      --pkg-config="$root/tool/pkg_config_aom.sh" \
+      --pkg-config="$root/tool/pkg_config_pinned.sh" \
       --pkg-config-flags=--static \
       --enable-static --disable-shared --enable-pic --disable-asm \
       --disable-stripping --disable-programs --disable-doc --disable-debug \
       --disable-runtime-cpudetect --disable-autodetect --disable-network \
       --disable-iconv --disable-bzlib --disable-lzma --enable-zlib \
       --disable-avdevice --disable-avfilter --enable-avformat \
-      --disable-swresample --disable-everything \
-      --enable-libaom \
+      --enable-swresample --disable-everything \
+      --enable-libaom --enable-libfdk_aac \
       --enable-decoder=mjpeg,png,apng,webp,webp_anim,gif,bmp,tiff,psd,libaom_av1 \
+      --enable-decoder="$audio_decoders" \
       --enable-encoder=mjpeg,png \
       --enable-demuxer=image_jpeg_pipe,image_png_pipe,apng,image_webp_pipe,webp_anim,image_gif_pipe,image_bmp_pipe,image_tiff_pipe,image_psd_pipe,ico,mov \
+      --enable-demuxer="$audio_demuxers" \
+      --enable-parser="$audio_parsers" \
       --enable-small \
       --extra-cflags="$common_cflags -I$zlib_prefix/include" \
       --extra-ldflags="$common_ldflags -L$(dirname "$zlib_archive")"
+    # FFmpeg's own AAC decoders include HE-AAC, HE-AAC v2 and xHE-AAC, which
+    # are under patent. AAC decodes only through fdk-aac-free.
+    for decoder in AAC AAC_FIXED AAC_LATM AAC_AT AAC_MEDIACODEC; do
+      grep -q "^#define CONFIG_${decoder}_DECODER 0$" config_components.h || {
+        echo "FFmpeg's ${decoder} decoder must stay disabled." >&2; exit 1;
+      }
+    done
+    grep -q '^#define CONFIG_LIBFDK_AAC_DECODER 1$' config_components.h || {
+      echo 'The libfdk_aac decoder is not enabled.' >&2; exit 1;
+    }
     make -j"$jobs" libavformat/libavformat.a libavcodec/libavcodec.a \
-      libavutil/libavutil.a libswscale/libswscale.a
+      libavutil/libavutil.a libswscale/libswscale.a \
+      libswresample/libswresample.a
     make install-libs install-headers
   )
   touch "$ffmpeg_complete"
@@ -417,6 +463,8 @@ ${prefix}telosnex_ffmpeg_encode_jpeg_rgba
 ${prefix}telosnex_ffmpeg_encode_png_rgba
 ${prefix}telosnex_ffmpeg_transcode_image
 ${prefix}telosnex_ffmpeg_scale_rgba
+${prefix}telosnex_ffmpeg_decode_audio_pcm16
+${prefix}telosnex_ffmpeg_audio_release
 ${prefix}telosnex_ffmpeg_image_release
 ${prefix}telosnex_ffmpeg_buffer_release
 ${prefix}telosnex_ffmpeg_encoded_image_release
@@ -447,7 +495,9 @@ fi
   "$ffmpeg_prefix/lib/libavformat.a" \
   "$ffmpeg_prefix/lib/libavcodec.a" \
   "$ffmpeg_prefix/lib/libswscale.a" \
+  "$ffmpeg_prefix/lib/libswresample.a" \
   "$ffmpeg_prefix/lib/libavutil.a" \
+  "$fdk_aac_prefix/lib/libfdk-aac.a" \
   "$aom_prefix/lib/libaom.a" "$zlib_archive" \
   "${system_libraries[@]}" "${export_flags[@]}" -o "$artifact"
 "$strip_tool" -x "$artifact" 2>/dev/null || "$strip_tool" --strip-unneeded "$artifact"
@@ -458,12 +508,12 @@ case "$os" in
     [[ "$actual_arch" == "$artifact_arch" ]] || {
       echo "Wrong artifact architecture: expected $artifact_arch, got $actual_arch" >&2; exit 1;
     }
-    if otool -L "$artifact" | grep -E '/opt/homebrew|/usr/local|libav(codec|format|util)|libswscale|libaom|libz'; then
+    if otool -L "$artifact" | grep -E '/opt/homebrew|/usr/local|libav(codec|format|util)|libsw(scale|resample)|libaom|libfdk|libz'; then
       echo 'Artifact unexpectedly has a non-system codec dependency.' >&2; exit 1;
     fi
     ;;
   android|linux)
-    if "$verification_tool" -d "$artifact" | grep -E 'libav(codec|format|util)|libswscale|libaom|libz'; then
+    if "$verification_tool" -d "$artifact" | grep -E 'libav(codec|format|util)|libsw(scale|resample)|libaom|libfdk|libz'; then
       echo 'Artifact unexpectedly has a codec dependency.' >&2; exit 1;
     fi
     ;;
@@ -474,11 +524,11 @@ case "$os" in
           echo 'Unexpected PE machine: expected IMAGE_FILE_MACHINE_ARM64.' >&2; exit 1;
         }
       if "$verification_tool" --coff-imports "$artifact" | grep -Ei \
-        'Name:.*(avcodec|avformat|avutil|swscale|aom|zlib|libgcc|libc\+\+|libunwind|winpthread)'; then
+        'Name:.*(avcodec|avformat|avutil|swscale|swresample|fdk|aom|zlib|libgcc|libc\+\+|libunwind|winpthread)'; then
         echo 'Artifact unexpectedly has a bundled-library/runtime dependency.' >&2; exit 1;
       fi
     elif "$verification_tool" -p "$artifact" | grep -Ei \
-      'DLL Name:.*(avcodec|avformat|avutil|swscale|aom|zlib|libgcc|libstdc|winpthread)'; then
+      'DLL Name:.*(avcodec|avformat|avutil|swscale|swresample|fdk|aom|zlib|libgcc|libstdc|winpthread)'; then
       echo 'Artifact unexpectedly has a bundled-library/runtime dependency.' >&2; exit 1;
     fi
     ;;

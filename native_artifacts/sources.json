@@ -15,6 +15,11 @@
       "name": "zlib",
       "git": "https://github.com/madler/zlib.git",
       "commit": "99623ef7097352da7993ba614161fd6a311e046e"
+    },
+    {
+      "name": "fdk-aac",
+      "git": "https://gitlab.freedesktop.org/wtaymans/fdk-aac-stripped.git",
+      "commit": "9896ddc0d08bb3f764f01d5e372bec1c068ad8f5"
     }
   ]
 }

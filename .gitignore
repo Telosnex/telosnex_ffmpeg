@@ -35,6 +35,7 @@ migrate_working_dir/
 /third_party/ffmpeg/
 /third_party/aom/
 /third_party/zlib/
+/third_party/fdk-aac/
 
 # Nested benchmark/test package state.
 /benchmark/.dart_tool/

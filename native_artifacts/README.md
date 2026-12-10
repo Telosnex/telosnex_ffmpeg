@@ -17,13 +17,20 @@ release with `dart run kiln:check`.
 - FFmpeg `74e4393595cf2b5857f0da925c4e0dd74ea306e5` (`n9.1`)
 - libaom `b141d9c45db236335351c8a4b2a14b3ade27c937` (`v3.15.3`)
 - zlib `99623ef7097352da7993ba614161fd6a311e046e` (`v1.4`)
-- native/Web build profile `9`
+- fdk-aac `9896ddc0d08bb3f764f01d5e372bec1c068ad8f5` (Fedora's fdk-aac-free
+  2.0.3, branch `stripped5` of
+  `https://gitlab.freedesktop.org/wtaymans/fdk-aac-stripped.git`)
+- native/Web build profile `10`
 
-The reduced profile contains only libavformat, libavcodec, libavutil and
-libswscale functionality needed by the image shim. It disables programs,
-networking, devices, filters, assembly, runtime CPU detection, GPL and nonfree
-components. libaom is decoder-only for AVIF. zlib supplies PNG compression.
-Both are statically included. Profile 9 enables FFmpeg's native animated-WebP
+The reduced profile contains only libavformat, libavcodec, libavutil,
+libswscale and libswresample functionality needed by the image and audio
+shim. It disables programs, networking, devices, filters, assembly, runtime
+CPU detection, GPL and nonfree components. libaom is decoder-only for AVIF.
+zlib supplies PNG compression. fdk-aac-free is the only AAC decoder; the build
+fails if FFmpeg's own AAC decoders are enabled. All three are statically
+included. fdk-aac is C++, built without exceptions or RTTI, and needs no C++
+runtime. Profile 10 adds the audio decoders, demuxers and parsers of
+`tool/build_native_artifact.sh`. Profile 9 enables FFmpeg's native animated-WebP
 demuxer/decoder and its required VP8 decoder from the official `n9.1` release.
 Every build requires the exact peeled release commit above.
 

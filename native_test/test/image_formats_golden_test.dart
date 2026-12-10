@@ -169,7 +169,9 @@ void main() {
   group('format corpus', () {
     for (final imageCase in _cases) {
       test('${imageCase.name}: probe metadata', () async {
-        final info = await TelosnexFfmpeg.probeImage(await _readSource(imageCase));
+        final info = await TelosnexFfmpeg.probeImage(
+          await _readSource(imageCase),
+        );
 
         expect(info.format, imageCase.format);
         expect((info.width, info.height), (imageCase.width, imageCase.height));
@@ -252,16 +254,12 @@ void main() {
       skip: 'Probe does not parse APNG acTL; FFmpeg reports nb_frames as zero.',
     );
 
-    test(
-      'GIF: probe reports the advertised frame count',
-      () async {
-        final bytes = await File(
-          '$_fixtureRoot/sources/test_animated.gif',
-        ).readAsBytes();
-        expect((await TelosnexFfmpeg.probeImage(bytes)).frameCount, 2);
-      },
-      skip: 'The reduced image-pipe demuxer reports nb_frames as zero.',
-    );
+    test('GIF: probe reports the advertised frame count', () async {
+      final bytes = await File(
+        '$_fixtureRoot/sources/test_animated.gif',
+      ).readAsBytes();
+      expect((await TelosnexFfmpeg.probeImage(bytes)).frameCount, 2);
+    }, skip: 'The reduced image-pipe demuxer reports nb_frames as zero.');
   });
 }
 

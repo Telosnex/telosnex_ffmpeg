@@ -24,6 +24,9 @@
 #include <libavutil/opt.h>
 #include <libavutil/pixdesc.h>
 #include <libavutil/pixfmt.h>
+#include <libavutil/channel_layout.h>
+#include <libavutil/samplefmt.h>
+#include <libswresample/swresample.h>
 #include <libswscale/swscale.h>
 
 // Scaler flags for converting a decoded frame to RGBA. Without
@@ -1930,6 +1933,414 @@ TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_scale_rgba(
 #endif
 }
 
+#if defined(TELOSNEX_FFMPEG_WITH_FFMPEG)
+
+// Growing output of the audio decoder. limit is the most bytes it may hold.
+typedef struct telosnex_ffmpeg_pcm_output {
+  uint8_t *data;
+  size_t length;
+  size_t capacity;
+  size_t limit;
+  int truncated;
+} telosnex_ffmpeg_pcm_output;
+
+static uint32_t telosnex_ffmpeg_audio_codec_for(enum AVCodecID codec_id) {
+  switch (codec_id) {
+    case AV_CODEC_ID_AAC:
+      return TELOSNEX_FFMPEG_AUDIO_CODEC_AAC;
+    case AV_CODEC_ID_MP3:
+      return TELOSNEX_FFMPEG_AUDIO_CODEC_MP3;
+    case AV_CODEC_ID_OPUS:
+      return TELOSNEX_FFMPEG_AUDIO_CODEC_OPUS;
+    case AV_CODEC_ID_VORBIS:
+      return TELOSNEX_FFMPEG_AUDIO_CODEC_VORBIS;
+    case AV_CODEC_ID_FLAC:
+      return TELOSNEX_FFMPEG_AUDIO_CODEC_FLAC;
+    case AV_CODEC_ID_ALAC:
+      return TELOSNEX_FFMPEG_AUDIO_CODEC_ALAC;
+    default: {
+      const AVCodecDescriptor *descriptor = avcodec_descriptor_get(codec_id);
+      if (descriptor != NULL && strncmp(descriptor->name, "pcm_", 4) == 0) {
+        return TELOSNEX_FFMPEG_AUDIO_CODEC_PCM;
+      }
+      return TELOSNEX_FFMPEG_AUDIO_CODEC_UNKNOWN;
+    }
+  }
+}
+
+// Reads bits of an MPEG-4 AudioSpecificConfig.
+typedef struct telosnex_ffmpeg_bit_reader {
+  const uint8_t *data;
+  size_t length;
+  size_t position;
+} telosnex_ffmpeg_bit_reader;
+
+// Returns -1 past the end.
+static int64_t telosnex_ffmpeg_read_bits(telosnex_ffmpeg_bit_reader *reader,
+                                         int count) {
+  int64_t value = 0;
+  for (int i = 0; i < count; i++) {
+    if (reader->position >= reader->length * 8) return -1;
+    size_t byte = reader->position / 8;
+    int bit = 7 - (int)(reader->position % 8);
+    value = (value << 1) | ((reader->data[byte] >> bit) & 1);
+    reader->position++;
+  }
+  return value;
+}
+
+static int64_t telosnex_ffmpeg_read_object_type(
+    telosnex_ffmpeg_bit_reader *reader) {
+  int64_t type = telosnex_ffmpeg_read_bits(reader, 5);
+  if (type != 31) return type;
+  int64_t extension = telosnex_ffmpeg_read_bits(reader, 6);
+  return extension < 0 ? -1 : 32 + extension;
+}
+
+static int telosnex_ffmpeg_skip_sampling_frequency(
+    telosnex_ffmpeg_bit_reader *reader) {
+  int64_t index = telosnex_ffmpeg_read_bits(reader, 4);
+  if (index < 0) return -1;
+  if (index == 15 && telosnex_ffmpeg_read_bits(reader, 24) < 0) return -1;
+  return 0;
+}
+
+// Whether fdk-aac-free may decode an AAC stream with this
+// AudioSpecificConfig: AAC-LC (object type 2), or HE-AAC (5) and HE-AAC v2
+// (29) whose core is AAC-LC. An ADTS stream has no AudioSpecificConfig; fdk
+// checks its profile. The fork keeps parts of its removed xHE-AAC (42) code
+// and crashes on such a stream, and its ER, LD and ELD paths (17, 23, 39)
+// have no tests here, so they are refused.
+static int telosnex_ffmpeg_is_decodable_aac(const uint8_t *config,
+                                            int config_size) {
+  if (config == NULL || config_size <= 0) return 1;
+  telosnex_ffmpeg_bit_reader reader = {config, (size_t)config_size, 0};
+  int64_t type = telosnex_ffmpeg_read_object_type(&reader);
+  if (type == 2) return 1;
+  if (type != 5 && type != 29) return 0;
+  if (telosnex_ffmpeg_skip_sampling_frequency(&reader) < 0 ||
+      telosnex_ffmpeg_read_bits(&reader, 4) < 0 ||
+      telosnex_ffmpeg_skip_sampling_frequency(&reader) < 0) {
+    return 0;
+  }
+  return telosnex_ffmpeg_read_object_type(&reader) == 2;
+}
+
+// Makes room for [bytes] more bytes, at most up to the limit. Returns the
+// number of bytes that fit, or -1 when out of memory.
+static int64_t telosnex_ffmpeg_pcm_reserve(telosnex_ffmpeg_pcm_output *output,
+                                           size_t bytes) {
+  size_t room = output->limit - output->length;
+  if (bytes > room) bytes = room;
+  if (output->length + bytes <= output->capacity) return (int64_t)bytes;
+  size_t capacity = output->capacity == 0 ? 1u << 20 : output->capacity;
+  while (capacity < output->length + bytes) {
+    capacity = capacity > SIZE_MAX / 2 ? SIZE_MAX : capacity * 2;
+  }
+  if (capacity > output->limit) capacity = output->limit;
+  uint8_t *data = (uint8_t *)realloc(output->data, capacity);
+  if (data == NULL) return -1;
+  output->data = data;
+  output->capacity = capacity;
+  return (int64_t)bytes;
+}
+
+// Converts [frame] (or flushes the resampler when [frame] is NULL) and
+// appends the result. Returns a status.
+static int32_t telosnex_ffmpeg_pcm_append(telosnex_ffmpeg_pcm_output *output,
+                                          SwrContext *resampler,
+                                          const AVFrame *frame,
+                                          uint32_t channels) {
+  if (output->truncated) return TELOSNEX_FFMPEG_OK;
+  const size_t frame_bytes = (size_t)channels * 2;
+  int in_samples = frame == NULL ? 0 : frame->nb_samples;
+  int out_samples = swr_get_out_samples(resampler, in_samples);
+  if (out_samples < 0) return TELOSNEX_FFMPEG_ERROR_DECODE;
+  if (out_samples == 0) return TELOSNEX_FFMPEG_OK;
+  int64_t room = telosnex_ffmpeg_pcm_reserve(output,
+                                             (size_t)out_samples * frame_bytes);
+  if (room < 0) return TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
+  int capacity = (int)((size_t)room / frame_bytes);
+  if (capacity == 0) {
+    output->truncated = 1;
+    return TELOSNEX_FFMPEG_OK;
+  }
+  uint8_t *destination = output->data + output->length;
+  int converted = swr_convert(
+      resampler, &destination, capacity,
+      frame == NULL ? NULL : (const uint8_t **)frame->extended_data,
+      in_samples);
+  if (converted < 0) return TELOSNEX_FFMPEG_ERROR_DECODE;
+  output->length += (size_t)converted * frame_bytes;
+  // swr_get_out_samples is an upper bound. The output is cut only if the
+  // converter filled all the room that was left.
+  if (capacity < out_samples && converted == capacity) output->truncated = 1;
+  return TELOSNEX_FFMPEG_OK;
+}
+
+#endif
+
+TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_decode_audio_pcm16(
+    const uint8_t *input,
+    uint32_t input_length,
+    uint32_t sample_rate,
+    uint32_t channels,
+    uint32_t max_seconds,
+    telosnex_ffmpeg_audio *output) {
+  if (output == NULL) return TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT;
+  memset(output, 0, sizeof(*output));
+  if (input == NULL || input_length == 0 || sample_rate < 8000 ||
+      sample_rate > 192000 || (channels != 1 && channels != 2)) {
+    return TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT;
+  }
+
+#if defined(TELOSNEX_FFMPEG_WITH_FFMPEG)
+  telosnex_ffmpeg_prepare_ffmpeg();
+  const int avio_buffer_size = 4096;
+  int32_t status = TELOSNEX_FFMPEG_ERROR_DECODE;
+  int result;
+  int stream_index;
+  int frames_decoded = 0;
+  AVIOContext *avio_context = NULL;
+  AVFormatContext *format_context = NULL;
+  AVCodecContext *codec_context = NULL;
+  AVPacket *packet = NULL;
+  AVFrame *frame = NULL;
+  SwrContext *resampler = NULL;
+  AVChannelLayout output_layout;
+  // The input of the resampler. A frame with other parameters flushes it and
+  // starts a new one, as HE-AAC streams and chained Ogg files can change.
+  AVChannelLayout resampler_layout;
+  int resampler_rate = 0;
+  int resampler_format = AV_SAMPLE_FMT_NONE;
+  uint8_t *avio_buffer = NULL;
+  telosnex_ffmpeg_memory_input memory_input = {input, input_length, 0};
+  telosnex_ffmpeg_pcm_output pcm = {NULL, 0, 0, 0, 0};
+
+  av_channel_layout_default(&output_layout, (int)channels);
+  memset(&resampler_layout, 0, sizeof(resampler_layout));
+  const size_t frame_bytes = (size_t)channels * 2;
+  pcm.limit = (size_t)UINT32_MAX - ((size_t)UINT32_MAX % frame_bytes);
+  if (max_seconds != 0) {
+    uint64_t bytes = (uint64_t)max_seconds * sample_rate * frame_bytes;
+    if (bytes < pcm.limit) pcm.limit = (size_t)bytes;
+  }
+
+  avio_buffer = (uint8_t *)av_malloc((size_t)avio_buffer_size);
+  if (avio_buffer == NULL) {
+    status = TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
+  }
+  avio_context = avio_alloc_context(
+      avio_buffer, avio_buffer_size, 0, &memory_input,
+      telosnex_ffmpeg_read_memory, NULL, telosnex_ffmpeg_seek_memory);
+  if (avio_context == NULL) {
+    status = TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
+  }
+  avio_buffer = NULL;
+
+  format_context = avformat_alloc_context();
+  if (format_context == NULL) {
+    status = TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
+  }
+  format_context->pb = avio_context;
+  format_context->flags |= AVFMT_FLAG_CUSTOM_IO;
+  if (avformat_open_input(&format_context, NULL, NULL, NULL) < 0) {
+    status = TELOSNEX_FFMPEG_ERROR_NOT_AUDIO;
+    goto cleanup;
+  }
+  // Before avformat_find_stream_info, which opens decoders to probe streams:
+  // hide each AAC stream that fdk-aac-free must not open.
+  int refused_streams = 0;
+  for (unsigned i = 0; i < format_context->nb_streams; i++) {
+    AVCodecParameters *parameters = format_context->streams[i]->codecpar;
+    if (parameters->codec_id == AV_CODEC_ID_AAC &&
+        !telosnex_ffmpeg_is_decodable_aac(parameters->extradata,
+                                          parameters->extradata_size)) {
+      parameters->codec_id = AV_CODEC_ID_NONE;
+      format_context->streams[i]->discard = AVDISCARD_ALL;
+      refused_streams++;
+    }
+  }
+  if (avformat_find_stream_info(format_context, NULL) < 0) {
+    status = TELOSNEX_FFMPEG_ERROR_NOT_AUDIO;
+    goto cleanup;
+  }
+  stream_index = av_find_best_stream(format_context, AVMEDIA_TYPE_AUDIO, -1,
+                                     -1, NULL, 0);
+  if (stream_index < 0) {
+    // AVERROR_DECODER_NOT_FOUND: the build has no decoder for the audio.
+    status = stream_index == AVERROR_DECODER_NOT_FOUND
+                 ? TELOSNEX_FFMPEG_ERROR_UNSUPPORTED
+                 : TELOSNEX_FFMPEG_ERROR_NOT_AUDIO;
+    goto cleanup;
+  }
+  if (format_context->streams[stream_index]->codecpar->codec_id ==
+          AV_CODEC_ID_NONE &&
+      refused_streams > 0) {
+    // The best audio stream is AAC that fdk-aac-free cannot decode.
+    output->codec = TELOSNEX_FFMPEG_AUDIO_CODEC_AAC;
+    status = TELOSNEX_FFMPEG_ERROR_UNSUPPORTED;
+    goto cleanup;
+  }
+  for (unsigned i = 0; i < format_context->nb_streams; i++) {
+    if ((int)i != stream_index) {
+      format_context->streams[i]->discard = AVDISCARD_ALL;
+    }
+  }
+
+  AVStream *stream = format_context->streams[stream_index];
+  output->codec = telosnex_ffmpeg_audio_codec_for(stream->codecpar->codec_id);
+  const AVCodec *codec = avcodec_find_decoder(stream->codecpar->codec_id);
+  if (codec == NULL) {
+    status = TELOSNEX_FFMPEG_ERROR_UNSUPPORTED;
+    goto cleanup;
+  }
+  codec_context = avcodec_alloc_context3(codec);
+  if (codec_context == NULL) {
+    status = TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
+  }
+  if (avcodec_parameters_to_context(codec_context, stream->codecpar) < 0) {
+    status = TELOSNEX_FFMPEG_ERROR_DECODE;
+    goto cleanup;
+  }
+  codec_context->pkt_timebase = stream->time_base;
+  // fdk-aac-free refuses the configuration of xHE-AAC, and of HE-AAC that
+  // signals no AAC-LC core.
+  if (avcodec_open2(codec_context, codec, NULL) < 0) {
+    status = TELOSNEX_FFMPEG_ERROR_UNSUPPORTED;
+    goto cleanup;
+  }
+
+  packet = av_packet_alloc();
+  frame = av_frame_alloc();
+  if (packet == NULL || frame == NULL) {
+    status = TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
+  }
+
+  int draining = 0;
+  while (!pcm.truncated) {
+    if (!draining) {
+      result = av_read_frame(format_context, packet);
+      if (result < 0) {
+        draining = 1;
+        result = avcodec_send_packet(codec_context, NULL);
+      } else if (packet->stream_index != stream_index) {
+        av_packet_unref(packet);
+        continue;
+      } else {
+        result = avcodec_send_packet(codec_context, packet);
+        av_packet_unref(packet);
+      }
+      // Skip a corrupt packet: decoders report it with different errors
+      // (the libfdk_aac wrapper with AVERROR_UNKNOWN). EAGAIN cannot happen:
+      // frames are received after every packet.
+      if (result == AVERROR(ENOMEM)) {
+        status = TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
+        goto cleanup;
+      }
+      if (result < 0 && !draining) continue;
+    }
+
+    for (;;) {
+      result = avcodec_receive_frame(codec_context, frame);
+      if (result == AVERROR(EAGAIN) || result == AVERROR_EOF) break;
+      if (result == AVERROR(ENOMEM)) {
+        status = TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
+        goto cleanup;
+      }
+      // A corrupt frame. Stop at the first error while draining, so a
+      // decoder that keeps failing cannot loop.
+      if (result < 0) {
+        if (draining) break;
+        continue;
+      }
+      if (frame->nb_samples <= 0 || frame->sample_rate <= 0 ||
+          frame->ch_layout.nb_channels <= 0) {
+        av_frame_unref(frame);
+        continue;
+      }
+      if (resampler == NULL || frame->sample_rate != resampler_rate ||
+          frame->format != resampler_format ||
+          av_channel_layout_compare(&frame->ch_layout, &resampler_layout) !=
+              0) {
+        if (resampler != NULL) {
+          status = telosnex_ffmpeg_pcm_append(&pcm, resampler, NULL, channels);
+          if (status != TELOSNEX_FFMPEG_OK) goto cleanup;
+          swr_free(&resampler);
+        }
+        av_channel_layout_uninit(&resampler_layout);
+        if (av_channel_layout_copy(&resampler_layout, &frame->ch_layout) < 0 ||
+            swr_alloc_set_opts2(&resampler, &output_layout, AV_SAMPLE_FMT_S16,
+                                (int)sample_rate, &frame->ch_layout,
+                                (enum AVSampleFormat)frame->format,
+                                frame->sample_rate, 0, NULL) < 0 ||
+            swr_init(resampler) < 0) {
+          status = TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
+          goto cleanup;
+        }
+        resampler_rate = frame->sample_rate;
+        resampler_format = frame->format;
+        if (frames_decoded == 0) {
+          output->source_sample_rate = (uint32_t)frame->sample_rate;
+          output->source_channels = (uint32_t)frame->ch_layout.nb_channels;
+        }
+      }
+      frames_decoded++;
+      status = telosnex_ffmpeg_pcm_append(&pcm, resampler, frame, channels);
+      av_frame_unref(frame);
+      if (status != TELOSNEX_FFMPEG_OK) goto cleanup;
+      if (pcm.truncated) break;
+    }
+    if (draining) break;
+  }
+  if (resampler != NULL) {
+    status = telosnex_ffmpeg_pcm_append(&pcm, resampler, NULL, channels);
+    if (status != TELOSNEX_FFMPEG_OK) goto cleanup;
+  }
+
+  if (frames_decoded == 0) {
+    status = TELOSNEX_FFMPEG_ERROR_DECODE;
+    goto cleanup;
+  }
+  output->data = pcm.data;
+  output->length = (uint32_t)pcm.length;
+  output->sample_rate = sample_rate;
+  output->channels = channels;
+  output->truncated = (uint32_t)pcm.truncated;
+  pcm.data = NULL;
+  status = TELOSNEX_FFMPEG_OK;
+
+cleanup:
+  free(pcm.data);
+  swr_free(&resampler);
+  av_channel_layout_uninit(&resampler_layout);
+  av_channel_layout_uninit(&output_layout);
+  av_frame_free(&frame);
+  av_packet_free(&packet);
+  avcodec_free_context(&codec_context);
+  if (format_context != NULL) avformat_close_input(&format_context);
+  if (avio_context != NULL) {
+    av_freep(&avio_context->buffer);
+    avio_context_free(&avio_context);
+  }
+  av_free(avio_buffer);
+  if (status != TELOSNEX_FFMPEG_OK) {
+    uint32_t codec = output->codec;
+    memset(output, 0, sizeof(*output));
+    output->codec = codec;
+  }
+  return status;
+#else
+  (void)max_seconds;
+  return TELOSNEX_FFMPEG_ERROR_FFMPEG_NOT_LINKED;
+#endif
+}
+
 TELOSNEX_FFMPEG_EXPORT void telosnex_ffmpeg_image_release(telosnex_ffmpeg_image *image) {
   if (image == NULL) return;
   free(image->data);
@@ -1950,6 +2361,13 @@ TELOSNEX_FFMPEG_EXPORT void telosnex_ffmpeg_encoded_image_release(
   memset(image, 0, sizeof(*image));
 }
 
+TELOSNEX_FFMPEG_EXPORT void telosnex_ffmpeg_audio_release(
+    telosnex_ffmpeg_audio *audio) {
+  if (audio == NULL) return;
+  free(audio->data);
+  memset(audio, 0, sizeof(*audio));
+}
+
 TELOSNEX_FFMPEG_EXPORT const char *telosnex_ffmpeg_error_message(int32_t status) {
   switch (status) {
     case TELOSNEX_FFMPEG_OK:
@@ -1959,15 +2377,17 @@ TELOSNEX_FFMPEG_EXPORT const char *telosnex_ffmpeg_error_message(int32_t status)
     case TELOSNEX_FFMPEG_ERROR_FFMPEG_NOT_LINKED:
       return "FFmpeg is not linked into this build";
     case TELOSNEX_FFMPEG_ERROR_DECODE:
-      return "recognized image data could not be decoded";
+      return "recognized image or audio data could not be decoded";
     case TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY:
       return "out of memory";
     case TELOSNEX_FFMPEG_ERROR_UNSUPPORTED:
-      return "image format or dimensions are unsupported by this build";
+      return "format, codec or dimensions are unsupported by this build";
     case TELOSNEX_FFMPEG_ERROR_NOT_IMAGE:
       return "input is not a recognized image";
     case TELOSNEX_FFMPEG_ERROR_ENCODE:
       return "RGBA pixels could not be encoded";
+    case TELOSNEX_FFMPEG_ERROR_NOT_AUDIO:
+      return "input is not recognized audio";
     default:
       return "unknown telosnex_ffmpeg error";
   }

@@ -8,7 +8,10 @@ import 'package:test/test.dart';
 void main() {
   test('capabilities are initialized lazily and shared', () async {
     expect(
-      identical(await TelosnexFfmpeg.capabilities, await TelosnexFfmpeg.capabilities),
+      identical(
+        await TelosnexFfmpeg.capabilities,
+        await TelosnexFfmpeg.capabilities,
+      ),
       isTrue,
     );
   });
@@ -66,7 +69,11 @@ void main() {
       'iVBORw0KGgoAAAANSUhEUgAAAAQAAAACCAIAAADwyuo0AAAACXBIWXMAAAABAAAA'
       'AQBPJcTWAAAAEElEQVR4nGP4w8AARwzIHABuWgfhm8LBSgAAAABJRU5ErkJggg==',
     );
-    final image = await TelosnexFfmpeg.decodeImage(png, maxWidth: 2, maxHeight: 2);
+    final image = await TelosnexFfmpeg.decodeImage(
+      png,
+      maxWidth: 2,
+      maxHeight: 2,
+    );
     expect((image.width, image.height), (2, 1));
     expect(image.bytes.length, 8);
 

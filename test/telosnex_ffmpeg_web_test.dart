@@ -211,7 +211,10 @@ void main() {
 
   test('capabilities are shared page-wide', () async {
     expect(
-      identical(await TelosnexFfmpeg.capabilities, await TelosnexFfmpeg.capabilities),
+      identical(
+        await TelosnexFfmpeg.capabilities,
+        await TelosnexFfmpeg.capabilities,
+      ),
       isTrue,
     );
   });

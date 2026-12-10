@@ -182,9 +182,40 @@ external int telosnex_ffmpeg_scale_rgba(
   ffi.Pointer<telosnex_ffmpeg_image> output,
 );
 
+/// Decodes the first audio stream of a file in memory and converts it to
+/// interleaved signed 16-bit little-endian PCM at sample_rate (8000 to 192000)
+/// with channels (1 or 2). Decodes MP3, Opus, Vorbis, FLAC, ALAC, PCM and
+/// AAC-LC in MP4/M4A, MP3, Ogg, Matroska/WebM, WAV, W64, FLAC, ADTS, AIFF and
+/// CAF. HE-AAC and HE-AAC v2 decode as their AAC-LC core. xHE-AAC and HE-AAC
+/// without an AAC-LC core return TELOSNEX_FFMPEG_ERROR_UNSUPPORTED.
+///
+/// A nonzero max_seconds stops after that much output and sets truncated.
+/// Output is also limited to 4 GiB. Corrupt packets are skipped; the call
+/// fails only if no audio decodes.
+@ffi.Native<
+  ffi.Int32 Function(
+    ffi.Pointer<ffi.Uint8>,
+    ffi.Uint32,
+    ffi.Uint32,
+    ffi.Uint32,
+    ffi.Uint32,
+    ffi.Pointer<telosnex_ffmpeg_audio>,
+  )
+>()
+external int telosnex_ffmpeg_decode_audio_pcm16(
+  ffi.Pointer<ffi.Uint8> input,
+  int input_length,
+  int sample_rate,
+  int channels,
+  int max_seconds,
+  ffi.Pointer<telosnex_ffmpeg_audio> output,
+);
+
 /// Releases output->data and zeroes the struct. Safe on a zeroed image.
 @ffi.Native<ffi.Void Function(ffi.Pointer<telosnex_ffmpeg_image>)>()
-external void telosnex_ffmpeg_image_release(ffi.Pointer<telosnex_ffmpeg_image> image);
+external void telosnex_ffmpeg_image_release(
+  ffi.Pointer<telosnex_ffmpeg_image> image,
+);
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<telosnex_ffmpeg_buffer>)>()
 external void telosnex_ffmpeg_buffer_release(
@@ -194,6 +225,11 @@ external void telosnex_ffmpeg_buffer_release(
 @ffi.Native<ffi.Void Function(ffi.Pointer<telosnex_ffmpeg_encoded_image>)>()
 external void telosnex_ffmpeg_encoded_image_release(
   ffi.Pointer<telosnex_ffmpeg_encoded_image> image,
+);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<telosnex_ffmpeg_audio>)>()
+external void telosnex_ffmpeg_audio_release(
+  ffi.Pointer<telosnex_ffmpeg_audio> audio,
 );
 
 @ffi.Native<ffi.Pointer<ffi.Char> Function(ffi.Int32)>()
@@ -207,7 +243,8 @@ enum telosnex_ffmpeg_status {
   TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY(-4),
   TELOSNEX_FFMPEG_ERROR_UNSUPPORTED(-5),
   TELOSNEX_FFMPEG_ERROR_NOT_IMAGE(-6),
-  TELOSNEX_FFMPEG_ERROR_ENCODE(-7);
+  TELOSNEX_FFMPEG_ERROR_ENCODE(-7),
+  TELOSNEX_FFMPEG_ERROR_NOT_AUDIO(-8);
 
   final int value;
   const telosnex_ffmpeg_status(this.value);
@@ -221,7 +258,10 @@ enum telosnex_ffmpeg_status {
     -5 => TELOSNEX_FFMPEG_ERROR_UNSUPPORTED,
     -6 => TELOSNEX_FFMPEG_ERROR_NOT_IMAGE,
     -7 => TELOSNEX_FFMPEG_ERROR_ENCODE,
-    _ => throw ArgumentError('Unknown value for telosnex_ffmpeg_status: $value'),
+    -8 => TELOSNEX_FFMPEG_ERROR_NOT_AUDIO,
+    _ => throw ArgumentError(
+      'Unknown value for telosnex_ffmpeg_status: $value',
+    ),
   };
 }
 
@@ -343,6 +383,35 @@ enum telosnex_ffmpeg_scale_filter {
     3 => TELOSNEX_FFMPEG_SCALE_FILTER_LANCZOS,
     _ => throw ArgumentError(
       'Unknown value for telosnex_ffmpeg_scale_filter: $value',
+    ),
+  };
+}
+
+/// Codec of the audio stream that telosnex_ffmpeg_decode_audio_pcm16 decoded.
+enum telosnex_ffmpeg_audio_codec {
+  TELOSNEX_FFMPEG_AUDIO_CODEC_UNKNOWN(0),
+  TELOSNEX_FFMPEG_AUDIO_CODEC_AAC(1),
+  TELOSNEX_FFMPEG_AUDIO_CODEC_MP3(2),
+  TELOSNEX_FFMPEG_AUDIO_CODEC_OPUS(3),
+  TELOSNEX_FFMPEG_AUDIO_CODEC_VORBIS(4),
+  TELOSNEX_FFMPEG_AUDIO_CODEC_FLAC(5),
+  TELOSNEX_FFMPEG_AUDIO_CODEC_ALAC(6),
+  TELOSNEX_FFMPEG_AUDIO_CODEC_PCM(7);
+
+  final int value;
+  const telosnex_ffmpeg_audio_codec(this.value);
+
+  static telosnex_ffmpeg_audio_codec fromValue(int value) => switch (value) {
+    0 => TELOSNEX_FFMPEG_AUDIO_CODEC_UNKNOWN,
+    1 => TELOSNEX_FFMPEG_AUDIO_CODEC_AAC,
+    2 => TELOSNEX_FFMPEG_AUDIO_CODEC_MP3,
+    3 => TELOSNEX_FFMPEG_AUDIO_CODEC_OPUS,
+    4 => TELOSNEX_FFMPEG_AUDIO_CODEC_VORBIS,
+    5 => TELOSNEX_FFMPEG_AUDIO_CODEC_FLAC,
+    6 => TELOSNEX_FFMPEG_AUDIO_CODEC_ALAC,
+    7 => TELOSNEX_FFMPEG_AUDIO_CODEC_PCM,
+    _ => throw ArgumentError(
+      'Unknown value for telosnex_ffmpeg_audio_codec: $value',
     ),
   };
 }
@@ -476,6 +545,35 @@ final class telosnex_ffmpeg_transcode_options extends ffi.Struct {
 
   @ffi.Uint32()
   external int passthrough_if_unchanged;
+}
+
+/// Owned output of telosnex_ffmpeg_decode_audio_pcm16: interleaved signed
+/// 16-bit little-endian PCM. source_sample_rate and source_channels are what
+/// the decoder produced, before conversion. For HE-AAC that is the AAC-LC
+/// core: half the rate of the stream, and mono for HE-AAC v2.
+final class telosnex_ffmpeg_audio extends ffi.Struct {
+  external ffi.Pointer<ffi.Uint8> data;
+
+  @ffi.Uint32()
+  external int length;
+
+  @ffi.Uint32()
+  external int sample_rate;
+
+  @ffi.Uint32()
+  external int channels;
+
+  @ffi.Uint32()
+  external int codec;
+
+  @ffi.Uint32()
+  external int source_sample_rate;
+
+  @ffi.Uint32()
+  external int source_channels;
+
+  @ffi.Uint32()
+  external int truncated;
 }
 
 final class telosnex_ffmpeg_encoded_image extends ffi.Struct {

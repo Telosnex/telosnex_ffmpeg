@@ -38,7 +38,9 @@ Future<void> main() async {
   }
 
   for (final source in sources) {
-    final decoded = await TelosnexFfmpeg.decodeImage(await source.readAsBytes());
+    final decoded = await TelosnexFfmpeg.decodeImage(
+      await source.readAsBytes(),
+    );
     final rgba = image.Image.fromBytes(
       width: decoded.width,
       height: decoded.height,

@@ -10,6 +10,8 @@ EXPORTS
   telosnex_ffmpeg_encode_png_rgba
   telosnex_ffmpeg_transcode_image
   telosnex_ffmpeg_scale_rgba
+  telosnex_ffmpeg_decode_audio_pcm16
+  telosnex_ffmpeg_audio_release
   telosnex_ffmpeg_image_release
   telosnex_ffmpeg_buffer_release
   telosnex_ffmpeg_encoded_image_release

@@ -4,12 +4,12 @@
   "release": "https://github.com/Telosnex/telosnex_ffmpeg/releases/tag/native-99f65f25c6e834e2",
   "runner": "ubuntu-24.04, emscripten/emsdk@sha256:67df07bc59f86685818fa801d340b54e576fe4276cfd3bcfc4da61d564217737",
   "toolchain": "Emscripten 5.0.0 (a7c5deabd7c88ba1c38ebe988112256775f944c6)",
-  "webVersion": "e3a567c12ac19fe5",
+  "webVersion": "31bce920709ebfd9",
   "files": [
     {
       "name": "telosnex_ffmpeg_loader.mjs",
-      "sha256": "59efcdf28d3efd5f2d7383196bf25a6990a6489134298bba7c509063d0ceda7f",
-      "bytes": 9281,
+      "sha256": "a67822df1b5b26063bdf5e6ef557b648be76863ee6cecf50ec81d5cb624c7d76",
+      "bytes": 10775,
       "source": "lib/web/telosnex_ffmpeg_loader.mjs"
     },
     {
@@ -30,8 +30,8 @@
     },
     {
       "name": "telosnex_ffmpeg_worker.mjs",
-      "sha256": "915cdbdb52e4db1aa9328f4ec5129377649a2e4af7225c3a533e8da9b8503c43",
-      "bytes": 4356,
+      "sha256": "28648d27680c1588a788897543c1b35a052f512a5d0eacfa69fcc43e27474e85",
+      "bytes": 4653,
       "source": "lib/web/telosnex_ffmpeg_worker.mjs"
     }
   ]

@@ -26,7 +26,8 @@ typedef enum telosnex_ffmpeg_status {
   TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY = -4,
   TELOSNEX_FFMPEG_ERROR_UNSUPPORTED = -5,
   TELOSNEX_FFMPEG_ERROR_NOT_IMAGE = -6,
-  TELOSNEX_FFMPEG_ERROR_ENCODE = -7
+  TELOSNEX_FFMPEG_ERROR_ENCODE = -7,
+  TELOSNEX_FFMPEG_ERROR_NOT_AUDIO = -8
 } telosnex_ffmpeg_status;
 
 typedef enum telosnex_ffmpeg_pixel_format {
@@ -77,6 +78,18 @@ typedef enum telosnex_ffmpeg_scale_filter {
   // Sharpest. May ring slightly at hard edges.
   TELOSNEX_FFMPEG_SCALE_FILTER_LANCZOS = 3
 } telosnex_ffmpeg_scale_filter;
+
+// Codec of the audio stream that telosnex_ffmpeg_decode_audio_pcm16 decoded.
+typedef enum telosnex_ffmpeg_audio_codec {
+  TELOSNEX_FFMPEG_AUDIO_CODEC_UNKNOWN = 0,
+  TELOSNEX_FFMPEG_AUDIO_CODEC_AAC = 1,
+  TELOSNEX_FFMPEG_AUDIO_CODEC_MP3 = 2,
+  TELOSNEX_FFMPEG_AUDIO_CODEC_OPUS = 3,
+  TELOSNEX_FFMPEG_AUDIO_CODEC_VORBIS = 4,
+  TELOSNEX_FFMPEG_AUDIO_CODEC_FLAC = 5,
+  TELOSNEX_FFMPEG_AUDIO_CODEC_ALAC = 6,
+  TELOSNEX_FFMPEG_AUDIO_CODEC_PCM = 7
+} telosnex_ffmpeg_audio_codec;
 
 typedef enum telosnex_ffmpeg_jpeg_chroma {
   TELOSNEX_FFMPEG_JPEG_CHROMA_420 = 0,
@@ -135,6 +148,21 @@ typedef struct telosnex_ffmpeg_transcode_options {
   uint32_t png_compression_level;
   uint32_t passthrough_if_unchanged;
 } telosnex_ffmpeg_transcode_options;
+
+// Owned output of telosnex_ffmpeg_decode_audio_pcm16: interleaved signed
+// 16-bit little-endian PCM. source_sample_rate and source_channels are what
+// the decoder produced, before conversion. For HE-AAC that is the AAC-LC
+// core: half the rate of the stream, and mono for HE-AAC v2.
+typedef struct telosnex_ffmpeg_audio {
+  uint8_t *data;
+  uint32_t length;
+  uint32_t sample_rate;
+  uint32_t channels;
+  uint32_t codec;
+  uint32_t source_sample_rate;
+  uint32_t source_channels;
+  uint32_t truncated;
+} telosnex_ffmpeg_audio;
 
 typedef struct telosnex_ffmpeg_encoded_image {
   uint8_t *data;
@@ -236,11 +264,31 @@ TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_scale_rgba(
     uint32_t filter,
     telosnex_ffmpeg_image *output);
 
+// Decodes the first audio stream of a file in memory and converts it to
+// interleaved signed 16-bit little-endian PCM at sample_rate (8000 to 192000)
+// with channels (1 or 2). Decodes MP3, Opus, Vorbis, FLAC, ALAC, PCM and
+// AAC-LC in MP4/M4A, MP3, Ogg, Matroska/WebM, WAV, W64, FLAC, ADTS, AIFF and
+// CAF. HE-AAC and HE-AAC v2 decode as their AAC-LC core. xHE-AAC and HE-AAC
+// without an AAC-LC core return TELOSNEX_FFMPEG_ERROR_UNSUPPORTED.
+//
+// A nonzero max_seconds stops after that much output and sets truncated.
+// Output is also limited to 4 GiB. Corrupt packets are skipped; the call
+// fails only if no audio decodes.
+TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_decode_audio_pcm16(
+    const uint8_t *input,
+    uint32_t input_length,
+    uint32_t sample_rate,
+    uint32_t channels,
+    uint32_t max_seconds,
+    telosnex_ffmpeg_audio *output);
+
 // Releases output->data and zeroes the struct. Safe on a zeroed image.
 TELOSNEX_FFMPEG_EXPORT void telosnex_ffmpeg_image_release(telosnex_ffmpeg_image *image);
 TELOSNEX_FFMPEG_EXPORT void telosnex_ffmpeg_buffer_release(telosnex_ffmpeg_buffer *buffer);
 TELOSNEX_FFMPEG_EXPORT void telosnex_ffmpeg_encoded_image_release(
     telosnex_ffmpeg_encoded_image *image);
+TELOSNEX_FFMPEG_EXPORT void telosnex_ffmpeg_audio_release(
+    telosnex_ffmpeg_audio *audio);
 
 TELOSNEX_FFMPEG_EXPORT const char *telosnex_ffmpeg_error_message(int32_t status);
 

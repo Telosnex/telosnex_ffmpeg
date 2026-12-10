@@ -8,6 +8,7 @@ export 'src/ffmpeg.dart' show TelosnexFfmpeg;
 export 'src/web_config.dart' show TelosnexFfmpegWeb;
 export 'src/models.dart'
     show
+        AudioCodec,
         BoxAverageAlphaMode,
         EncodedImage,
         FfmpegCapabilities,
@@ -21,6 +22,7 @@ export 'src/models.dart'
         ImageOutput,
         JpegChroma,
         JpegImageOutput,
+        PcmAudio,
         PngImageOutput,
         RgbaImage,
         ScaleFilter;

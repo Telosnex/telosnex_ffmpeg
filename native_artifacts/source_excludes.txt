@@ -1,8 +1,8 @@
 # Files that the native build does not read (kiln ADR 001 D3). The
 # source build reads hook/, src/, pubspec.yaml and the native build scripts in
-# tool/. The web build (tool/kiln/build_web.dart, the libaom and FFmpeg fetch
-# scripts, tool/pkg_config_aom.sh) is a source input too (kiln
-# ADR 002 D5).
+# tool/, with tool/fdk_aac/. The web build (tool/kiln/build_web.dart, the
+# fetch scripts, tool/pkg_config_pinned.sh) is a source input too (kiln ADR
+# 002 D5).
 analysis_options.yaml
 benchmark/
 dart_test.yaml
@@ -22,6 +22,7 @@ tool/test_linux_artifact_docker.sh
 tool/test_macos_artifacts.sh
 tool/test_native_sanitizers.sh
 tool/test_windows_artifact_wine.sh
+tool/update_audio_fixtures.dart
 tool/update_browser_corpus_manifest.dart
 tool/update_image_corpus.sh
 tool/update_image_corpus_references.sh

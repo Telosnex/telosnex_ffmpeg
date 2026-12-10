@@ -8,6 +8,9 @@ third_party="${TELOSNEX_FFMPEG_THIRD_PARTY:-$root/third_party}"
 ffmpeg_commit=74e4393595cf2b5857f0da925c4e0dd74ea306e5
 aom_commit=b141d9c45db236335351c8a4b2a14b3ade27c937
 zlib_commit=99623ef7097352da7993ba614161fd6a311e046e
+# Fedora's fdk-aac-free 2.0.3: the FDK AAC decoder without HE-AAC, HE-AAC v2
+# and xHE-AAC (branch stripped5).
+fdk_aac_commit=9896ddc0d08bb3f764f01d5e372bec1c068ad8f5
 
 fetch_at_commit() {
   local name="$1"
@@ -59,3 +62,5 @@ fetch_at_commit libaom https://aomedia.googlesource.com/aom \
   "$aom_commit" "$third_party/aom"
 fetch_at_commit zlib https://github.com/madler/zlib.git \
   "$zlib_commit" "$third_party/zlib"
+fetch_at_commit fdk-aac https://gitlab.freedesktop.org/wtaymans/fdk-aac-stripped.git \
+  "$fdk_aac_commit" "$third_party/fdk-aac"

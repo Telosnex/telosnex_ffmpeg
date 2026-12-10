@@ -1,7 +1,7 @@
 # telosnex_ffmpeg
 
-A cross-platform image codec built on a reduced, pinned FFmpeg distribution
-behind one Dart API:
+A cross-platform image codec and audio decoder built on a reduced, pinned
+FFmpeg distribution behind one Dart API:
 
 ```text
                          src/telosnex_ffmpeg.h
@@ -16,8 +16,8 @@ behind one Dart API:
 
 Builds bundle SHA-256-pinned native and Web artifacts for Android, iOS, Linux,
 macOS, Windows, and browsers. Each native artifact contains the stable shim
-plus the official FFmpeg 9.1 release, decoder-only libaom 3.15.3, and zlib
-1.4. FFmpeg 9.1 includes its native animated-WebP decoder and is pinned by the
+plus the official FFmpeg 9.1 release, decoder-only libaom 3.15.3, zlib 1.4,
+and the AAC-LC decoder of Fedora's fdk-aac-free 2.0.3. FFmpeg 9.1 includes its native animated-WebP decoder and is pinned by the
 release tag's exact peeled commit. Consumers do not install FFmpeg,
 Homebrew, CocoaPods, or Gradle native dependencies. Browsers use the same
 reduced codec profile through a bundled WebAssembly module running off the UI
@@ -81,6 +81,15 @@ final redacted = await TelosnexFfmpeg.fillRectangle(
   ),
   output: const ImageOutput.jpeg(quality: 100, chroma: JpegChroma.yuv444),
 );
+
+// Decode a recording to 16 kHz mono PCM16 for speech recognition.
+final pcm = await TelosnexFfmpeg.decodeAudio(
+  voiceMemoBytes,
+  sampleRate: 16000,
+  channels: 1,
+  maxDuration: const Duration(hours: 4),
+);
+print('${pcm.codec} ${pcm.duration} ${pcm.bytes.length} bytes');
 ```
 
 The API is asynchronous and lazily initialized on every platform. Native work
@@ -158,6 +167,43 @@ their first frame unless explicit unchanged passthrough preserves the original
 file. Standalone `decodeImage` does not apply metadata orientation; fused
 `transcodeImage` applies EXIF orientation from JPEG, PNG, WebP, and TIFF when
 requested. AVIF grids and ICC color management are not currently applied.
+
+## Audio
+
+`decodeAudio` decodes the first audio stream of a file in memory and converts
+it to interleaved signed 16-bit little-endian PCM at 8 to 192 kHz, mono or
+stereo, with libswresample. It decodes:
+
+| Codec | Containers |
+|---|---|
+| AAC-LC | MP4/M4A, ADTS (`.aac`), CAF, Matroska |
+| MP3 | MP3, MP4 |
+| Opus | Ogg, WebM/Matroska, CAF |
+| Vorbis | Ogg, WebM/Matroska |
+| FLAC | FLAC, Ogg, MP4 |
+| ALAC | M4A, CAF |
+| PCM, G.711 | WAV, W64, AIFF, CAF |
+
+AAC decodes only with fdk-aac-free, through FFmpeg's `libfdk_aac` decoder.
+FFmpeg's own AAC decoder is not in the build: it always includes the HE-AAC,
+HE-AAC v2 and xHE-AAC tools, which are under patent. The build fails if any of
+FFmpeg's AAC decoders is enabled. fdk-aac-free removes those tools, so
+HE-AAC and HE-AAC v2 decode as their AAC-LC core: up to half the bandwidth,
+and mono for HE-AAC v2. That keeps speech up to 8 kHz, which is all that
+16 kHz speech recognition uses. `PcmAudio.sourceSampleRate` and
+`sourceChannels` report what the decoder produced.
+
+xHE-AAC returns `FfmpegException` status `-5`. The shim reads the
+AudioSpecificConfig before FFmpeg opens a decoder and refuses every AAC
+object type except AAC-LC, and HE-AAC or HE-AAC v2 over an AAC-LC core: the
+fork keeps parts of its removed xHE-AAC code and crashes on such a stream.
+AMR, AC-3 and other codecs that are not in the build also return `-5`. Bytes
+that are not audio return `-8`.
+
+Corrupt packets are skipped, and a file that is cut short decodes up to the
+cut; the call fails with `-3` only if no audio decodes. `maxDuration` stops
+the decode and sets `PcmAudio.truncated`. Output is limited to 4 GiB, about
+37 hours of 16 kHz mono.
 
 ## Browser platforms
 
@@ -249,9 +295,15 @@ checks, and reproduction commands are in
   web files.
 - `.github/workflows/kiln_release.yml`: builds all 12 native targets with the
   hook and publishes them as a GitHub release.
-- `tool/support/abi_boundary_test.c`: positive ownership checks and 6,144
-  deterministic malformed descriptor/option/encoded-input cases.
-- `tool/fetch_ffmpeg.sh`: fetches the pinned upstream source.
+- `tool/support/abi_boundary_test.c`: positive ownership checks, WAV and
+  AAC-LC audio checks, and 7,168 deterministic malformed
+  descriptor/option/encoded-input cases.
+- `tool/fdk_aac/CMakeLists.txt`: builds the static fdk-aac-free library from
+  the source list of its `Makefile.am`.
+- `tool/update_audio_fixtures.dart`: regenerates `test/fixtures/audio` on
+  macOS.
+- `tool/fetch_ffmpeg.sh`, `tool/fetch_fdk_aac.sh`: fetch the pinned upstream
+  sources.
 - `native_test/`: linked-FFmpeg format conformance suite with viewable PNG
   goldens and actual/expected/amplified-diff artifacts on failures.
 
@@ -325,8 +377,8 @@ Without `--from`, `install-dev` downloads the released files of
 For a real browser run, link or copy the fixture to
 `benchmark/wallpaper.jpg`, serve the package root, and open
 `benchmark/benchmark_wallpaper_web.html` in Chrome. The final module is about
-2.5 MiB with the pinned FFmpeg 9.1 release, libaom 3.15.3, the nine
-decode formats listed above, and JPEG/PNG encoders.
+3.4 MiB with the pinned FFmpeg 9.1 release, libaom 3.15.3, fdk-aac-free, the
+nine image formats and the audio formats listed above, and JPEG/PNG encoders.
 
 Build native libraries from immutable source commits into
 `build/native_artifacts/<target>/`:

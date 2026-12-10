@@ -41,7 +41,10 @@ void main() {
     );
 
     TelosnexFfmpegWeb.workerUri = servedWorkerUri;
-    expect((await TelosnexFfmpeg.capabilities).runtime, FfmpegRuntime.webAssembly);
+    expect(
+      (await TelosnexFfmpeg.capabilities).runtime,
+      FfmpegRuntime.webAssembly,
+    );
     TelosnexFfmpegWeb.workerCount = 2;
     TelosnexFfmpegWeb.workerUri = null;
   });

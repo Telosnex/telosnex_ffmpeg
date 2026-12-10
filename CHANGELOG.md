@@ -1,6 +1,7 @@
 ## 1.0.0
 
 - First release as `telosnex_ffmpeg`. The code is `image_ffmpeg` 1.1.3, renamed: the library is `package:telosnex_ffmpeg/telosnex_ffmpeg.dart`, the classes are `TelosnexFfmpeg` and `TelosnexFfmpegWeb`, and the C exports start with `telosnex_ffmpeg_`. The web files install to `kiln/telosnex_ffmpeg/`. `image_ffmpeg` 1.2.0 re-exports this package under its old names.
+- `TelosnexFfmpeg.decodeAudio` decodes the first audio stream of a file to interleaved 16-bit PCM at a chosen rate, mono or stereo: AAC-LC, MP3, Opus, Vorbis, FLAC, ALAC and PCM in MP4/M4A, MP3, Ogg, Matroska/WebM, WAV, W64, FLAC, ADTS, AIFF and CAF. AAC decodes with Fedora's fdk-aac-free 2.0.3, a new pinned source: HE-AAC and HE-AAC v2 decode as their AAC-LC core, and xHE-AAC returns status -5. FFmpeg's own AAC decoder is not in the build, because its HE-AAC tools are under patent. New C exports `telosnex_ffmpeg_decode_audio_pcm16` and `telosnex_ffmpeg_audio_release`, and status -8 (`TELOSNEX_FFMPEG_ERROR_NOT_AUDIO`); the ABI version stays 5. Build profile 10. The library grows by about 0.9 MB on each platform and on the web.
 
 The entries below are the history of `image_ffmpeg`, with the names updated.
 

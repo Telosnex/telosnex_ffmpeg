@@ -78,13 +78,16 @@ Future<void> _buildFromSource(
   final code = input.config.code;
   final packageRoot = input.packageRoot;
   final shared = input.outputDirectoryShared;
-  // FFmpeg, libaom and zlib: the pinned sources of native_artifacts/
-  // sources.json, fetched once into the kiln cache, or placed
+  // FFmpeg, libaom, zlib and fdk-aac: the pinned sources of
+  // native_artifacts/sources.json, fetched once into the kiln cache, or placed
   // there by a packager for a build without network.
   final environment = {
     'TELOSNEX_FFMPEG_FFMPEG_SOURCE': (await source.pinnedSource('ffmpeg')).path,
     'TELOSNEX_FFMPEG_AOM_SOURCE': (await source.pinnedSource('aom')).path,
     'TELOSNEX_FFMPEG_ZLIB_SOURCE': (await source.pinnedSource('zlib')).path,
+    'TELOSNEX_FFMPEG_FDK_AAC_SOURCE': (await source.pinnedSource(
+      'fdk-aac',
+    )).path,
     'TELOSNEX_FFMPEG_BUILD_JOBS': '${Platform.numberOfProcessors}',
     if (target.os == OS.macOS)
       'TELOSNEX_FFMPEG_MACOS_VERSION': _appleVersion(code.macOS.deploymentVersion),
@@ -103,7 +106,8 @@ Future<void> _buildFromSource(
   final scripts = [
     for (final path in [
       'tool/build_native_artifact.sh',
-      'tool/pkg_config_aom.sh',
+      'tool/pkg_config_pinned.sh',
+      'tool/fdk_aac/CMakeLists.txt',
       'native_artifacts/sources.json',
     ])
       await File.fromUri(packageRoot.resolve(path)).readAsString(),

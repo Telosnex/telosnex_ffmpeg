@@ -1,9 +1,10 @@
 {
   "schema": 1,
-  "profile": 9,
+  "profile": 10,
   "sources": {
     "ffmpeg": "74e4393595cf2b5857f0da925c4e0dd74ea306e5",
     "libaom": "b141d9c45db236335351c8a4b2a14b3ade27c937",
-    "zlib": "99623ef7097352da7993ba614161fd6a311e046e"
+    "zlib": "99623ef7097352da7993ba614161fd6a311e046e",
+    "fdk-aac": "9896ddc0d08bb3f764f01d5e372bec1c068ad8f5"
   }
 }

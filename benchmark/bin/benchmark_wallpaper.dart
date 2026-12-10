@@ -31,7 +31,11 @@ Future<void> main(List<String> arguments) async {
   RgbaImage? image;
   for (var i = 0; i < measuredRuns; i++) {
     final stopwatch = Stopwatch()..start();
-    image = await TelosnexFfmpeg.decodeImage(encoded, maxWidth: 96, maxHeight: 96);
+    image = await TelosnexFfmpeg.decodeImage(
+      encoded,
+      maxWidth: 96,
+      maxHeight: 96,
+    );
     stopwatch.stop();
     elapsedMicros.add(stopwatch.elapsedMicroseconds);
   }

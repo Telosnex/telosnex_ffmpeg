@@ -117,6 +117,23 @@ final class _WebPoolBackend implements FfmpegBackend {
   }
 
   @override
+  Future<PcmAudio> decodeAudio(
+    Uint8List encoded, {
+    required int sampleRate,
+    required int channels,
+    required int maxSeconds,
+  }) {
+    return _enqueue(
+      (worker) => worker.decodeAudio(
+        encoded,
+        sampleRate: sampleRate,
+        channels: channels,
+        maxSeconds: maxSeconds,
+      ),
+    );
+  }
+
+  @override
   Future<RgbaImage> decodeImageBoxAverage(
     Uint8List encoded, {
     required int maxDimension,
@@ -408,6 +425,38 @@ final class _WebWorkerBackend implements FfmpegBackend {
   }
 
   @override
+  Future<PcmAudio> decodeAudio(
+    Uint8List encoded, {
+    required int sampleRate,
+    required int channels,
+    required int maxSeconds,
+  }) async {
+    final buffer = _transferableBuffer(encoded);
+    final result = _AudioResult.wrap(
+      await _request(
+        (id) => _WorkerRequest(
+          id: id,
+          operation: 'decodeAudio',
+          encoded: buffer,
+          sampleRate: sampleRate,
+          channels: channels,
+          maxSeconds: maxSeconds,
+        ),
+        transfer: buffer,
+      ),
+    );
+    return PcmAudio(
+      bytes: result.bytes.toDart,
+      sampleRate: result.sampleRate,
+      channels: result.channels,
+      codec: AudioCodec.fromWireValue(result.codec),
+      sourceSampleRate: result.sourceSampleRate,
+      sourceChannels: result.sourceChannels,
+      truncated: result.truncated,
+    );
+  }
+
+  @override
   Future<RgbaImage> decodeImageBoxAverage(
     Uint8List encoded, {
     required int maxDimension,
@@ -614,7 +663,10 @@ final class _WebWorkerBackend implements FfmpegBackend {
       _pending.remove(id);
       completer.completeError(
         _WorkerFailure(
-          FfmpegException(-2, 'telosnex_ffmpeg Worker postMessage failed: $error'),
+          FfmpegException(
+            -2,
+            'telosnex_ffmpeg Worker postMessage failed: $error',
+          ),
         ),
         stackTrace,
       );
@@ -733,6 +785,9 @@ extension type _WorkerRequest._(JSObject _) implements JSObject {
     int outputWidth,
     int outputHeight,
     int filter,
+    int sampleRate,
+    int channels,
+    int maxSeconds,
     _TranscodeOptions options,
   });
 }
@@ -794,6 +849,16 @@ extension type _DecodeResult.wrap(JSObject _) implements JSObject {
   external int get height;
   external int get stride;
   external int get pixelFormat;
+}
+
+extension type _AudioResult.wrap(JSObject _) implements JSObject {
+  external JSUint8Array get bytes;
+  external int get sampleRate;
+  external int get channels;
+  external int get codec;
+  external int get sourceSampleRate;
+  external int get sourceChannels;
+  external bool get truncated;
 }
 
 extension type _EncodeResult.wrap(JSObject _) implements JSObject {

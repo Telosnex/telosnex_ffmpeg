@@ -98,6 +98,17 @@ final class _NativeBackend implements FfmpegBackend {
   );
 
   @override
+  Future<PcmAudio> decodeAudio(
+    Uint8List encoded, {
+    required int sampleRate,
+    required int channels,
+    required int maxSeconds,
+  }) => Isolate.run(
+    () =>
+        _decodeAudioOnHelperIsolate(encoded, sampleRate, channels, maxSeconds),
+  );
+
+  @override
   Future<EncodedImage> transcodeImage(
     Uint8List encoded, {
     required ImageOutput output,
@@ -300,6 +311,42 @@ EncodedImage _transcodeOnHelperIsolate(
     native.telosnex_ffmpeg_encoded_image_release(output);
     calloc.free(output);
     calloc.free(options);
+    calloc.free(input);
+  }
+}
+
+PcmAudio _decodeAudioOnHelperIsolate(
+  Uint8List encoded,
+  int sampleRate,
+  int channels,
+  int maxSeconds,
+) {
+  final input = calloc<Uint8>(encoded.length);
+  final output = calloc<native.telosnex_ffmpeg_audio>();
+  try {
+    input.asTypedList(encoded.length).setAll(0, encoded);
+    final status = native.telosnex_ffmpeg_decode_audio_pcm16(
+      input,
+      encoded.length,
+      sampleRate,
+      channels,
+      maxSeconds,
+      output,
+    );
+    _throwForStatus(status);
+    final audio = output.ref;
+    return PcmAudio(
+      bytes: Uint8List.fromList(audio.data.asTypedList(audio.length)),
+      sampleRate: audio.sample_rate,
+      channels: audio.channels,
+      codec: AudioCodec.fromWireValue(audio.codec),
+      sourceSampleRate: audio.source_sample_rate,
+      sourceChannels: audio.source_channels,
+      truncated: audio.truncated != 0,
+    );
+  } finally {
+    native.telosnex_ffmpeg_audio_release(output);
+    calloc.free(output);
     calloc.free(input);
   }
 }

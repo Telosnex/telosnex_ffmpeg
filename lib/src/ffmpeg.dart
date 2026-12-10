@@ -280,6 +280,60 @@ abstract final class TelosnexFfmpeg {
     }
   }
 
+  /// Decodes the first audio stream of a file in memory to interleaved
+  /// signed 16-bit little-endian PCM at [sampleRate] with [channels].
+  ///
+  /// Decodes MP3, Opus, Vorbis, FLAC, ALAC, PCM and AAC-LC in MP4/M4A, MP3,
+  /// Ogg, Matroska/WebM, WAV, W64, FLAC, ADTS, AIFF and CAF. HE-AAC and
+  /// HE-AAC v2 decode as their AAC-LC core: up to half the bandwidth, and mono
+  /// for HE-AAC v2. That keeps speech up to 8 kHz, all that 16 kHz speech
+  /// recognition uses. FFmpeg's own AAC decoder is not in the build, because
+  /// the HE-AAC tools are under patent.
+  ///
+  /// A [maxDuration] stops the decode after that much audio, rounded up to a
+  /// whole second, and sets [PcmAudio.truncated]. Corrupt packets are skipped.
+  ///
+  /// Throws [FfmpegException] with status -8 when the bytes are not audio, -5
+  /// for audio this build cannot decode (such as xHE-AAC, AMR or AC-3), and -3
+  /// when no audio decodes.
+  static Future<PcmAudio> decodeAudio(
+    Uint8List bytes, {
+    int sampleRate = 16000,
+    int channels = 1,
+    Duration? maxDuration,
+  }) async {
+    _validateEncodedBytes(bytes);
+    if (sampleRate < 8000 || sampleRate > 192000) {
+      throw ArgumentError.value(
+        sampleRate,
+        'sampleRate',
+        'must be from 8000 to 192000',
+      );
+    }
+    if (channels != 1 && channels != 2) {
+      throw ArgumentError.value(channels, 'channels', 'must be 1 or 2');
+    }
+    var maxSeconds = 0;
+    if (maxDuration != null) {
+      if (maxDuration <= Duration.zero) {
+        throw ArgumentError.value(
+          maxDuration,
+          'maxDuration',
+          'must be positive',
+        );
+      }
+      maxSeconds = (maxDuration.inMicroseconds + 999999) ~/ 1000000;
+      _validateUint32(maxSeconds, 'maxDuration');
+    }
+    final snapshot = platform.snapshotBytes(bytes);
+    return (await _getBackend()).decodeAudio(
+      snapshot,
+      sampleRate: sampleRate,
+      channels: channels,
+      maxSeconds: maxSeconds,
+    );
+  }
+
   static void _validatePngCompression(int compressionLevel) {
     if (compressionLevel < 0 || compressionLevel > 9) {
       throw ArgumentError.value(

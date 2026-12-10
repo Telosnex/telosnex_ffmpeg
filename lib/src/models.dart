@@ -34,11 +34,15 @@ final class FfmpegCapabilities {
   /// Whether this build can encode RGBA8888 pixels as PNG.
   bool get canEncodePng => canDecodeImage;
 
+  /// Whether this build can decode audio to PCM.
+  bool get canDecodeAudio => canDecodeImage;
+
   @override
   String toString() =>
       'FfmpegCapabilities(runtime: $runtime, abiVersion: $abiVersion, '
       'canDecodeImage: $canDecodeImage, canEncodeJpeg: $canEncodeJpeg, '
-      'canEncodePng: $canEncodePng, buildInfo: $buildInfo)';
+      'canEncodePng: $canEncodePng, canDecodeAudio: $canDecodeAudio, '
+      'buildInfo: $buildInfo)';
 }
 
 /// Encoded image formats recognized by the reduced build.
@@ -298,6 +302,79 @@ final class RgbaImage {
   final int height;
   final int stride;
   final Uint8List bytes;
+}
+
+/// Codec of the audio stream that [TelosnexFfmpeg.decodeAudio] decoded.
+enum AudioCodec {
+  unknown(0),
+
+  /// AAC-LC. HE-AAC and HE-AAC v2 decode as their AAC-LC core.
+  aac(1),
+  mp3(2),
+  opus(3),
+  vorbis(4),
+  flac(5),
+  alac(6),
+
+  /// Uncompressed or G.711 samples, such as in WAV, AIFF or CAF.
+  pcm(7);
+
+  const AudioCodec(this.wireValue);
+
+  final int wireValue;
+
+  static AudioCodec fromWireValue(int value) {
+    for (final codec in values) {
+      if (codec.wireValue == value) return codec;
+    }
+    return unknown;
+  }
+}
+
+/// Decoded audio: interleaved signed 16-bit little-endian PCM.
+final class PcmAudio {
+  PcmAudio({
+    required this.bytes,
+    required this.sampleRate,
+    required this.channels,
+    required this.codec,
+    required this.sourceSampleRate,
+    required this.sourceChannels,
+    required this.truncated,
+  }) {
+    if (sampleRate <= 0 || channels <= 0) {
+      throw ArgumentError('Invalid PCM format');
+    }
+    if (bytes.length % (2 * channels) != 0) {
+      throw ArgumentError('PCM buffer does not hold whole frames');
+    }
+  }
+
+  /// Interleaved samples, two bytes each, little-endian.
+  final Uint8List bytes;
+  final int sampleRate;
+  final int channels;
+
+  /// Codec of the source stream.
+  final AudioCodec codec;
+
+  /// Sample rate that the decoder produced, before conversion. For HE-AAC
+  /// this is the rate of the AAC-LC core: half the rate of the stream.
+  final int sourceSampleRate;
+
+  /// Channels that the decoder produced, before conversion. HE-AAC v2 decodes
+  /// as mono.
+  final int sourceChannels;
+
+  /// Whether the `maxDuration` of [TelosnexFfmpeg.decodeAudio] stopped the
+  /// decode before the end of the audio.
+  final bool truncated;
+
+  /// Number of samples per channel.
+  int get frameCount => bytes.length ~/ (2 * channels);
+
+  Duration get duration =>
+      Duration(microseconds: frameCount * 1000000 ~/ sampleRate);
 }
 
 /// An error returned by the portable C ABI or Wasm equivalent.

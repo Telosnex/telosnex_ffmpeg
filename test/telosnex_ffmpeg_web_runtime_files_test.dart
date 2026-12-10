@@ -43,7 +43,9 @@ void main() {
                 .toDart)
           name.toDart,
       ];
-      final loaded = urls.where((u) => u.contains('/telosnex_ffmpeg_')).toList();
+      final loaded = urls
+          .where((u) => u.contains('/telosnex_ffmpeg_'))
+          .toList();
       // Safari lists no resource entry for the .mjs modules when the whole
       // suite runs (earlier files loaded them; likely its memory cache).
       // There, only the .wasm is required. Every listed file needs ?v=.
