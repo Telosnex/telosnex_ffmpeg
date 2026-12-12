@@ -2,4 +2,4 @@
 
 /// Version of the web runtime files of this package (kiln
 /// ADR 002 D7). Load each file with the query `?v=$webRuntimeVersion`.
-const webRuntimeVersion = '8a0b87c119e7d4f1';
+const webRuntimeVersion = 'b217cc77cacc76a7';
