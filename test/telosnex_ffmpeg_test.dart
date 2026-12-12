@@ -19,7 +19,7 @@ void main() {
   test('loads and validates the native code asset ABI', () async {
     final capabilities = await TelosnexFfmpeg.capabilities;
     expect(capabilities.runtime, FfmpegRuntime.native);
-    expect(capabilities.abiVersion, 5);
+    expect(capabilities.abiVersion, 6);
     expect(capabilities.buildInfo, contains('telosnex_ffmpeg ABI 5'));
   });
 

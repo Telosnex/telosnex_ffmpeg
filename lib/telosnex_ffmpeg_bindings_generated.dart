@@ -211,6 +211,60 @@ external int telosnex_ffmpeg_decode_audio_pcm16(
   ffi.Pointer<telosnex_ffmpeg_audio> output,
 );
 
+/// Opens the first audio stream of input for telosnex_ffmpeg_audio_decoder_read,
+/// which converts it as telosnex_ffmpeg_decode_audio_pcm16 does. input must
+/// stay valid and unchanged until telosnex_ffmpeg_audio_decoder_release.
+///
+/// On success, *decoder is a new decoder. On failure, *decoder is NULL, and
+/// info->codec is set when the codec is known (AAC that this build refuses).
+@ffi.Native<
+  ffi.Int32 Function(
+    ffi.Pointer<ffi.Uint8>,
+    ffi.Uint32,
+    ffi.Uint32,
+    ffi.Uint32,
+    ffi.Pointer<ffi.Pointer<telosnex_ffmpeg_audio_decoder>>,
+    ffi.Pointer<telosnex_ffmpeg_audio_stream_info>,
+  )
+>()
+external int telosnex_ffmpeg_audio_decoder_open(
+  ffi.Pointer<ffi.Uint8> input,
+  int input_length,
+  int sample_rate,
+  int channels,
+  ffi.Pointer<ffi.Pointer<telosnex_ffmpeg_audio_decoder>> decoder,
+  ffi.Pointer<telosnex_ffmpeg_audio_stream_info> info,
+);
+
+/// Decodes the next max_frames frames (max_frames * channels * 2 bytes, at
+/// most 4 GiB) into output, which telosnex_ffmpeg_audio_release frees. Every
+/// piece is max_frames frames except the last; after it, a read returns
+/// length 0. truncated is 0. source_sample_rate and source_channels are 0
+/// until a frame decodes.
+///
+/// The pieces join to the output of telosnex_ffmpeg_decode_audio_pcm16
+/// without max_seconds. A read fails with TELOSNEX_FFMPEG_ERROR_DECODE when
+/// the stream ends and no audio decoded. After a failure, the decoder takes
+/// only release.
+@ffi.Native<
+  ffi.Int32 Function(
+    ffi.Pointer<telosnex_ffmpeg_audio_decoder>,
+    ffi.Uint32,
+    ffi.Pointer<telosnex_ffmpeg_audio>,
+  )
+>()
+external int telosnex_ffmpeg_audio_decoder_read(
+  ffi.Pointer<telosnex_ffmpeg_audio_decoder> decoder,
+  int max_frames,
+  ffi.Pointer<telosnex_ffmpeg_audio> output,
+);
+
+/// Frees decoder. NULL is allowed.
+@ffi.Native<ffi.Void Function(ffi.Pointer<telosnex_ffmpeg_audio_decoder>)>()
+external void telosnex_ffmpeg_audio_decoder_release(
+  ffi.Pointer<telosnex_ffmpeg_audio_decoder> decoder,
+);
+
 /// Releases output->data and zeroes the struct. Safe on a zeroed image.
 @ffi.Native<ffi.Void Function(ffi.Pointer<telosnex_ffmpeg_image>)>()
 external void telosnex_ffmpeg_image_release(
@@ -576,6 +630,19 @@ final class telosnex_ffmpeg_audio extends ffi.Struct {
   external int truncated;
 }
 
+final class telosnex_ffmpeg_audio_decoder extends ffi.Opaque {}
+
+/// What telosnex_ffmpeg_audio_decoder_open knows before it decodes.
+/// duration_ms is the container's duration, 0 when it has none. For some
+/// formats it is an estimate, such as MP3 without a Xing tag.
+final class telosnex_ffmpeg_audio_stream_info extends ffi.Struct {
+  @ffi.Uint32()
+  external int codec;
+
+  @ffi.Uint32()
+  external int duration_ms;
+}
+
 final class telosnex_ffmpeg_encoded_image extends ffi.Struct {
   external ffi.Pointer<ffi.Uint8> data;
 
@@ -592,4 +659,4 @@ final class telosnex_ffmpeg_encoded_image extends ffi.Struct {
   external int format;
 }
 
-const int TELOSNEX_FFMPEG_ABI_VERSION = 5;
+const int TELOSNEX_FFMPEG_ABI_VERSION = 6;

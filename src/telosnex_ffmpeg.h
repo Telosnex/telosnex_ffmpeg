@@ -16,7 +16,7 @@ extern "C" {
 
 // Increment only when the C ABI changes incompatibly. Dart rejects a native or
 // Wasm module with a different version before making any other calls.
-#define TELOSNEX_FFMPEG_ABI_VERSION 5u
+#define TELOSNEX_FFMPEG_ABI_VERSION 6u
 
 typedef enum telosnex_ffmpeg_status {
   TELOSNEX_FFMPEG_OK = 0,
@@ -164,6 +164,18 @@ typedef struct telosnex_ffmpeg_audio {
   uint32_t truncated;
 } telosnex_ffmpeg_audio;
 
+// An audio decoder that returns the PCM in pieces.
+// telosnex_ffmpeg_audio_decoder_release frees it.
+typedef struct telosnex_ffmpeg_audio_decoder telosnex_ffmpeg_audio_decoder;
+
+// What telosnex_ffmpeg_audio_decoder_open knows before it decodes.
+// duration_ms is the container's duration, 0 when it has none. For some
+// formats it is an estimate, such as MP3 without a Xing tag.
+typedef struct telosnex_ffmpeg_audio_stream_info {
+  uint32_t codec;
+  uint32_t duration_ms;
+} telosnex_ffmpeg_audio_stream_info;
+
 typedef struct telosnex_ffmpeg_encoded_image {
   uint8_t *data;
   uint32_t length;
@@ -281,6 +293,39 @@ TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_decode_audio_pcm16(
     uint32_t channels,
     uint32_t max_seconds,
     telosnex_ffmpeg_audio *output);
+
+// Opens the first audio stream of input for telosnex_ffmpeg_audio_decoder_read,
+// which converts it as telosnex_ffmpeg_decode_audio_pcm16 does. input must
+// stay valid and unchanged until telosnex_ffmpeg_audio_decoder_release.
+//
+// On success, *decoder is a new decoder. On failure, *decoder is NULL, and
+// info->codec is set when the codec is known (AAC that this build refuses).
+TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_audio_decoder_open(
+    const uint8_t *input,
+    uint32_t input_length,
+    uint32_t sample_rate,
+    uint32_t channels,
+    telosnex_ffmpeg_audio_decoder **decoder,
+    telosnex_ffmpeg_audio_stream_info *info);
+
+// Decodes the next max_frames frames (max_frames * channels * 2 bytes, at
+// most 4 GiB) into output, which telosnex_ffmpeg_audio_release frees. Every
+// piece is max_frames frames except the last; after it, a read returns
+// length 0. truncated is 0. source_sample_rate and source_channels are 0
+// until a frame decodes.
+//
+// The pieces join to the output of telosnex_ffmpeg_decode_audio_pcm16
+// without max_seconds. A read fails with TELOSNEX_FFMPEG_ERROR_DECODE when
+// the stream ends and no audio decoded. After a failure, the decoder takes
+// only release.
+TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_audio_decoder_read(
+    telosnex_ffmpeg_audio_decoder *decoder,
+    uint32_t max_frames,
+    telosnex_ffmpeg_audio *output);
+
+// Frees decoder. NULL is allowed.
+TELOSNEX_FFMPEG_EXPORT void telosnex_ffmpeg_audio_decoder_release(
+    telosnex_ffmpeg_audio_decoder *decoder);
 
 // Releases output->data and zeroes the struct. Safe on a zeroed image.
 TELOSNEX_FFMPEG_EXPORT void telosnex_ffmpeg_image_release(telosnex_ffmpeg_image *image);

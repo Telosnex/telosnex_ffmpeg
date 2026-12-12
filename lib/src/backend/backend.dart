@@ -44,6 +44,13 @@ abstract interface class FfmpegBackend {
     required int maxSeconds,
   });
 
+  /// Opens a decoder for [encoded], which the backend owns from now on.
+  Future<AudioDecoderBackend> openAudioDecoder(
+    Uint8List encoded, {
+    required int sampleRate,
+    required int channels,
+  });
+
   Future<EncodedImage> transcodeImage(
     Uint8List encoded, {
     required ImageOutput output,
@@ -54,4 +61,19 @@ abstract interface class FfmpegBackend {
     required ImageFillRect? fill,
     required bool passthroughIfUnchanged,
   });
+}
+
+/// One open `telosnex_ffmpeg_audio_decoder`. Calls do not overlap.
+abstract interface class AudioDecoderBackend {
+  /// `telosnex_ffmpeg_audio_stream_info.codec`.
+  int get codec;
+
+  /// `telosnex_ffmpeg_audio_stream_info.duration_ms`: 0 when unknown.
+  int get durationMs;
+
+  /// `telosnex_ffmpeg_audio_decoder_read`: an empty [PcmAudio] at the end.
+  Future<PcmAudio> read(int maxFrames);
+
+  /// Frees the decoder and its input. Safe to call more than once.
+  void release();
 }

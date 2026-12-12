@@ -18,7 +18,7 @@ self.onmessage = ({data}) => {
     self.postMessage({
       id,
       result: {
-        abiVersion: 5,
+        abiVersion: 6,
         hasFfmpeg: true,
         buildInfo: 'telosnex_ffmpeg pool test Worker',
       },

@@ -10,7 +10,7 @@ import 'backend.dart';
 
 /// Must match `TELOSNEX_FFMPEG_ABI_VERSION` in `src/telosnex_ffmpeg.h` and
 /// `ABI_VERSION` in `lib/web/telosnex_ffmpeg_loader.mjs`.
-const _abiVersion = 5;
+const _abiVersion = 6;
 
 /// Must match `TELOSNEX_FFMPEG_PIXEL_FORMAT_RGBA8888` in `src/telosnex_ffmpeg.h`.
 const _pixelFormatRgba8888 = 1;
@@ -219,12 +219,43 @@ final class _WebPoolBackend implements FfmpegBackend {
     );
   }
 
+  /// Holds one Worker for the decoder's life: its state is in that Worker.
+  @override
+  Future<AudioDecoderBackend> openAudioDecoder(
+    Uint8List encoded, {
+    required int sampleRate,
+    required int channels,
+  }) {
+    return _enqueue((worker) async {
+      final decoder = await worker.openAudioDecoder(
+        encoded,
+        sampleRate: sampleRate,
+        channels: channels,
+      );
+      return _LeasedAudioDecoder(
+        decoder as _WorkerAudioDecoder,
+        () => _returnLeased(worker),
+      );
+    }, keepsWorker: true);
+  }
+
+  void _returnLeased(_WebWorkerBackend worker) {
+    if (worker._terminated) {
+      // It failed during the lease: replace it.
+      _removeFailedWorker(worker);
+    } else if (_workers.contains(worker)) {
+      _idleWorkers.add(worker);
+    }
+    _pump();
+  }
+
   Future<T> _enqueue<T>(
-    Future<T> Function(_WebWorkerBackend worker) operation,
-  ) {
+    Future<T> Function(_WebWorkerBackend worker) operation, {
+    bool keepsWorker = false,
+  }) {
     final terminalError = _terminalError;
     if (terminalError != null) return Future.error(terminalError);
-    final queued = _QueuedOperation<T>(operation);
+    final queued = _QueuedOperation<T>(operation, keepsWorker: keepsWorker);
     _operations.add(queued as _QueuedOperation<Object?>);
     _pump();
     return queued.future;
@@ -244,7 +275,7 @@ final class _WebPoolBackend implements FfmpegBackend {
   ) async {
     try {
       operation.complete(await operation.run(worker));
-      _idleWorkers.add(worker);
+      if (!operation.keepsWorker) _idleWorkers.add(worker);
     } on _WorkerFailure catch (failure, stackTrace) {
       operation.completeError(failure.error, stackTrace);
       _removeFailedWorker(worker);
@@ -312,7 +343,11 @@ final class _WebPoolBackend implements FfmpegBackend {
 }
 
 final class _QueuedOperation<T> {
-  _QueuedOperation(this._operation);
+  _QueuedOperation(this._operation, {this.keepsWorker = false});
+
+  /// On success the Worker stays out of the idle queue: the result returns
+  /// it.
+  final bool keepsWorker;
 
   final Future<T> Function(_WebWorkerBackend worker) _operation;
   final Completer<T> _completer = Completer<T>();
@@ -453,6 +488,33 @@ final class _WebWorkerBackend implements FfmpegBackend {
       sourceSampleRate: result.sourceSampleRate,
       sourceChannels: result.sourceChannels,
       truncated: result.truncated,
+    );
+  }
+
+  @override
+  Future<AudioDecoderBackend> openAudioDecoder(
+    Uint8List encoded, {
+    required int sampleRate,
+    required int channels,
+  }) async {
+    final buffer = _transferableBuffer(encoded);
+    final result = _OpenAudioResult.wrap(
+      await _request(
+        (id) => _WorkerRequest(
+          id: id,
+          operation: 'openAudio',
+          encoded: buffer,
+          sampleRate: sampleRate,
+          channels: channels,
+        ),
+        transfer: buffer,
+      ),
+    );
+    return _WorkerAudioDecoder._(
+      this,
+      result.handle,
+      result.codec,
+      result.durationMs,
     );
   }
 
@@ -788,6 +850,8 @@ extension type _WorkerRequest._(JSObject _) implements JSObject {
     int sampleRate,
     int channels,
     int maxSeconds,
+    int handle,
+    int maxFrames,
     _TranscodeOptions options,
   });
 }
@@ -859,6 +923,105 @@ extension type _AudioResult.wrap(JSObject _) implements JSObject {
   external int get sourceSampleRate;
   external int get sourceChannels;
   external bool get truncated;
+}
+
+extension type _OpenAudioResult.wrap(JSObject _) implements JSObject {
+  external int get handle;
+  external int get codec;
+  external int get durationMs;
+}
+
+/// A decoder in one Worker's Wasm runtime.
+final class _WorkerAudioDecoder implements AudioDecoderBackend {
+  _WorkerAudioDecoder._(
+    this._worker,
+    this._handle,
+    this.codec,
+    this.durationMs,
+  );
+
+  final _WebWorkerBackend _worker;
+  final int _handle;
+  bool _released = false;
+
+  @override
+  final int codec;
+
+  @override
+  final int durationMs;
+
+  @override
+  Future<PcmAudio> read(int maxFrames) async {
+    if (_released) throw StateError('The audio decoder is released');
+    try {
+      final result = _AudioResult.wrap(
+        await _worker._request(
+          (id) => _WorkerRequest(
+            id: id,
+            operation: 'readAudio',
+            handle: _handle,
+            maxFrames: maxFrames,
+          ),
+        ),
+      );
+      return PcmAudio(
+        bytes: result.bytes.toDart,
+        sampleRate: result.sampleRate,
+        channels: result.channels,
+        codec: AudioCodec.fromWireValue(result.codec),
+        sourceSampleRate: result.sourceSampleRate,
+        sourceChannels: result.sourceChannels,
+        truncated: false,
+      );
+    } on _WorkerFailure catch (failure) {
+      throw failure.error;
+    }
+  }
+
+  @override
+  void release() => releaseAndWait().ignore();
+
+  /// Completes when the Worker freed the decoder and takes a new request.
+  Future<void> releaseAndWait() async {
+    if (_released || _worker._terminated) {
+      _released = true;
+      return;
+    }
+    _released = true;
+    try {
+      await _worker._request(
+        (id) =>
+            _WorkerRequest(id: id, operation: 'releaseAudio', handle: _handle),
+      );
+    } on Object {
+      // A Worker that fails is replaced; its memory goes with it.
+    }
+  }
+}
+
+/// A Worker decoder of the pool: release returns the Worker.
+final class _LeasedAudioDecoder implements AudioDecoderBackend {
+  _LeasedAudioDecoder(this._decoder, this._returnWorker);
+
+  final _WorkerAudioDecoder _decoder;
+  void Function()? _returnWorker;
+
+  @override
+  int get codec => _decoder.codec;
+
+  @override
+  int get durationMs => _decoder.durationMs;
+
+  @override
+  Future<PcmAudio> read(int maxFrames) => _decoder.read(maxFrames);
+
+  @override
+  void release() {
+    final returnWorker = _returnWorker;
+    _returnWorker = null;
+    if (returnWorker == null) return;
+    _decoder.releaseAndWait().whenComplete(returnWorker).ignore();
+  }
 }
 
 extension type _EncodeResult.wrap(JSObject _) implements JSObject {

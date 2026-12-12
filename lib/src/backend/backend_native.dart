@@ -109,6 +109,31 @@ final class _NativeBackend implements FfmpegBackend {
   );
 
   @override
+  Future<AudioDecoderBackend> openAudioDecoder(
+    Uint8List encoded, {
+    required int sampleRate,
+    required int channels,
+  }) async {
+    // The decoder reads the input until it is released.
+    final input = calloc<Uint8>(encoded.length);
+    input.asTypedList(encoded.length).setAll(0, encoded);
+    try {
+      final opened = await Isolate.run(
+        () => _openAudioDecoderOnHelperIsolate(
+          input.address,
+          encoded.length,
+          sampleRate,
+          channels,
+        ),
+      );
+      return _NativeAudioDecoder(input, opened);
+    } on Object {
+      calloc.free(input);
+      rethrow;
+    }
+  }
+
+  @override
   Future<EncodedImage> transcodeImage(
     Uint8List encoded, {
     required ImageOutput output,
@@ -437,4 +462,103 @@ RgbaImage _copyRgbaImage(native.telosnex_ffmpeg_image image) {
     // matches ownership when copying from Wasm linear memory.
     bytes: Uint8List.fromList(image.data.asTypedList(image.length)),
   );
+}
+
+/// What [_openAudioDecoderOnHelperIsolate] returns.
+final class _OpenedAudioDecoder {
+  const _OpenedAudioDecoder(this.address, this.codec, this.durationMs);
+
+  final int address;
+  final int codec;
+  final int durationMs;
+}
+
+_OpenedAudioDecoder _openAudioDecoderOnHelperIsolate(
+  int input,
+  int inputLength,
+  int sampleRate,
+  int channels,
+) {
+  final decoder = calloc<Pointer<native.telosnex_ffmpeg_audio_decoder>>();
+  final info = calloc<native.telosnex_ffmpeg_audio_stream_info>();
+  try {
+    _throwForStatus(
+      native.telosnex_ffmpeg_audio_decoder_open(
+        Pointer.fromAddress(input),
+        inputLength,
+        sampleRate,
+        channels,
+        decoder,
+        info,
+      ),
+    );
+    return _OpenedAudioDecoder(
+      decoder.value.address,
+      info.ref.codec,
+      info.ref.duration_ms,
+    );
+  } finally {
+    calloc.free(info);
+    calloc.free(decoder);
+  }
+}
+
+PcmAudio _readAudioOnHelperIsolate(int decoder, int maxFrames) {
+  final output = calloc<native.telosnex_ffmpeg_audio>();
+  try {
+    _throwForStatus(
+      native.telosnex_ffmpeg_audio_decoder_read(
+        Pointer.fromAddress(decoder),
+        maxFrames,
+        output,
+      ),
+    );
+    final audio = output.ref;
+    return PcmAudio(
+      bytes: audio.length == 0
+          ? Uint8List(0)
+          : Uint8List.fromList(audio.data.asTypedList(audio.length)),
+      sampleRate: audio.sample_rate,
+      channels: audio.channels,
+      codec: AudioCodec.fromWireValue(audio.codec),
+      sourceSampleRate: audio.source_sample_rate,
+      sourceChannels: audio.source_channels,
+      truncated: false,
+    );
+  } finally {
+    native.telosnex_ffmpeg_audio_release(output);
+    calloc.free(output);
+  }
+}
+
+final class _NativeAudioDecoder implements AudioDecoderBackend {
+  _NativeAudioDecoder(this._input, _OpenedAudioDecoder opened)
+    : _decoder = opened.address,
+      codec = opened.codec,
+      durationMs = opened.durationMs;
+
+  final Pointer<Uint8> _input;
+  final int _decoder;
+  bool _released = false;
+
+  @override
+  final int codec;
+
+  @override
+  final int durationMs;
+
+  @override
+  Future<PcmAudio> read(int maxFrames) {
+    if (_released) throw StateError('The audio decoder is released');
+    final decoder = _decoder;
+    return Isolate.run(() => _readAudioOnHelperIsolate(decoder, maxFrames));
+  }
+
+  @override
+  void release() {
+    if (_released) return;
+    _released = true;
+    native.telosnex_ffmpeg_audio_decoder_release(Pointer.fromAddress(_decoder));
+    calloc.free(_input);
+  }
 }

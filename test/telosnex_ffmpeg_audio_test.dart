@@ -181,6 +181,127 @@ void main() {
     );
   });
 
+  group('openAudio', () {
+    /// Every piece of [name], [piece] long, joined.
+    Future<Uint8List> inPieces(
+      String name,
+      Duration piece, {
+      int sampleRate = 16000,
+      int channels = 1,
+    }) async {
+      final decoder = await TelosnexFfmpeg.openAudio(
+        _fixture(name),
+        sampleRate: sampleRate,
+        channels: channels,
+      );
+      final joined = BytesBuilder(copy: false);
+      try {
+        final frames = piece.inMicroseconds * sampleRate ~/ 1000000;
+        // Reads run in order without waiting for each other.
+        final reads = [for (var i = 0; i < 40; i++) decoder.read(piece)];
+        var ended = false;
+        for (final read in reads) {
+          final audio = await read;
+          if (audio == null) {
+            ended = true;
+            continue;
+          }
+          expect(ended, isFalse, reason: 'a piece after the end');
+          expect(audio.frameCount, lessThanOrEqualTo(frames));
+          expect(audio.sampleRate, sampleRate);
+          expect(audio.channels, channels);
+          expect(audio.truncated, isFalse);
+          joined.add(audio.bytes);
+        }
+        expect(ended, isTrue);
+        expect(await decoder.read(piece), isNull);
+      } finally {
+        await decoder.release();
+      }
+      return joined.takeBytes();
+    }
+
+    for (final name in [
+      'speech_mp3.mp3',
+      'speech_aac_lc_stereo.m4a',
+      'speech_he_aac_v2.m4a',
+      'speech_opus.opus',
+      'speech_vorbis.ogg',
+      'speech_flac_mono.flac',
+      'speech_pcm16_22k.aiff',
+    ]) {
+      test('the pieces of $name are the PCM of decodeAudio', () async {
+        final whole = await TelosnexFfmpeg.decodeAudio(_fixture(name));
+        expect(
+          await inPieces(name, const Duration(milliseconds: 370)),
+          whole.bytes,
+        );
+      });
+    }
+
+    test('stereo at 8 kHz, in pieces longer than the audio', () async {
+      const name = 'speech_aac_lc_mono.m4a';
+      final whole = await TelosnexFfmpeg.decodeAudio(
+        _fixture(name),
+        sampleRate: 8000,
+        channels: 2,
+      );
+      expect(
+        await inPieces(
+          name,
+          const Duration(seconds: 60),
+          sampleRate: 8000,
+          channels: 2,
+        ),
+        whole.bytes,
+      );
+    });
+
+    test('reports the codec and the duration before decoding', () async {
+      final decoder = await TelosnexFfmpeg.openAudio(
+        _fixture('speech_aac_lc_stereo.m4a'),
+      );
+      expect(decoder.codec, AudioCodec.aac);
+      expect(
+        decoder.duration!.inMicroseconds / 1e6,
+        closeTo(_speechSeconds, 0.2),
+      );
+      final first = (await decoder.read(const Duration(seconds: 1)))!;
+      expect(first.sourceChannels, 2);
+      expect(first.duration, const Duration(seconds: 1));
+      await decoder.release();
+      await decoder.release();
+      expect(() => decoder.read(const Duration(seconds: 1)), throwsStateError);
+    });
+
+    test('refuses what decodeAudio refuses, at open', () async {
+      await expectLater(
+        TelosnexFfmpeg.openAudio(_fixture('speech_xhe_aac_signaled.m4a')),
+        throwsA(isA<FfmpegException>().having((e) => e.status, 'status', -5)),
+      );
+      await expectLater(
+        TelosnexFfmpeg.openAudio(
+          Uint8List.fromList(
+            List.generate(4096, (i) => math.Random(i).nextInt(256)),
+          ),
+        ),
+        throwsA(isA<FfmpegException>().having((e) => e.status, 'status', -8)),
+      );
+    });
+
+    test('validates arguments', () async {
+      final bytes = _fixture('speech_mp3.mp3');
+      expect(() => TelosnexFfmpeg.openAudio(Uint8List(0)), throwsArgumentError);
+      expect(
+        () => TelosnexFfmpeg.openAudio(bytes, channels: 3),
+        throwsArgumentError,
+      );
+      final decoder = await TelosnexFfmpeg.openAudio(bytes);
+      expect(() => decoder.read(Duration.zero), throwsArgumentError);
+      await decoder.release();
+    });
+  });
+
   test('audio wire values are explicit', () {
     expect(AudioCodec.aac.wireValue, 1);
     expect(AudioCodec.pcm.wireValue, 7);

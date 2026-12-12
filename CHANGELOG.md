@@ -1,3 +1,8 @@
+## 1.1.0
+
+- `TelosnexFfmpeg.openAudio` returns an `AudioDecoder` that decodes in pieces: `read(maxDuration)` returns the next piece of PCM, or null after the end. The PCM of long audio need not be in memory at once: 8 hours of MP3 decode in 10-minute pieces with a peak of about 420 MB in the test process, where `decodeAudio` would need 920 MB for the PCM. The pieces join to the bytes of `decodeAudio`. `AudioDecoder.duration` is the container's duration before decoding, and `codec` the stream's. In a browser the decoder holds one Worker of the pool until `release`.
+- C ABI 6: `telosnex_ffmpeg_audio_decoder_open`, `_read` and `_release`, and `telosnex_ffmpeg_audio_stream_info`. `telosnex_ffmpeg_decode_audio_pcm16` runs on the same decoder code and makes the same output. The ABI boundary test checks that the pieces match it for valid and malformed input.
+
 ## 1.0.0
 
 - First release as `telosnex_ffmpeg`. The code is `image_ffmpeg` 1.1.3, renamed: the library is `package:telosnex_ffmpeg/telosnex_ffmpeg.dart`, the classes are `TelosnexFfmpeg` and `TelosnexFfmpegWeb`, and the C exports start with `telosnex_ffmpeg_`. The web files install to `kiln/telosnex_ffmpeg/`. `image_ffmpeg` 1.2.0 re-exports this package under its old names.

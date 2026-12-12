@@ -67,6 +67,64 @@ static uint8_t *make_wav(uint32_t seconds, uint32_t *length) {
   return wav;
 }
 
+// The pieces of telosnex_ffmpeg_audio_decoder_read are the output of
+// telosnex_ffmpeg_decode_audio_pcm16: the same bytes, or a failure for both.
+static void check_audio_pieces(const uint8_t *input, uint32_t length,
+                               uint32_t rate, uint32_t channels,
+                               uint32_t max_frames) {
+  telosnex_ffmpeg_audio whole = {0};
+  const int32_t whole_status =
+      telosnex_ffmpeg_decode_audio_pcm16(input, length, rate, channels, 0, &whole);
+  telosnex_ffmpeg_audio_decoder *decoder = (telosnex_ffmpeg_audio_decoder *)&whole;
+  telosnex_ffmpeg_audio_stream_info info;
+  memset(&info, 0xa5, sizeof(info));
+  int32_t status = telosnex_ffmpeg_audio_decoder_open(input, length, rate,
+                                                      channels, &decoder, &info);
+  CHECK(known_audio_status(status));
+  CHECK((status == TELOSNEX_FFMPEG_OK) == (decoder != NULL));
+  CHECK(info.codec == whole.codec);
+  uint8_t *joined = NULL;
+  size_t joined_length = 0;
+  while (status == TELOSNEX_FFMPEG_OK) {
+    telosnex_ffmpeg_audio piece;
+    memset(&piece, 0xa5, sizeof(piece));
+    status = telosnex_ffmpeg_audio_decoder_read(decoder, max_frames, &piece);
+    CHECK(known_audio_status(status));
+    if (status != TELOSNEX_FFMPEG_OK) {
+      check_audio_empty(&piece);
+      // After a failure the decoder takes only release.
+      CHECK(telosnex_ffmpeg_audio_decoder_read(decoder, max_frames, &piece) ==
+            TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT);
+      break;
+    }
+    CHECK(piece.length <= max_frames * channels * 2u &&
+          piece.length % (channels * 2u) == 0 && piece.truncated == 0 &&
+          piece.sample_rate == rate && piece.channels == channels);
+    if (piece.length == 0) {
+      CHECK(piece.data == NULL);
+      // The end stays the end.
+      CHECK(telosnex_ffmpeg_audio_decoder_read(decoder, max_frames, &piece) ==
+                TELOSNEX_FFMPEG_OK &&
+            piece.length == 0);
+      break;
+    }
+    uint8_t *grown = (uint8_t *)realloc(joined, joined_length + piece.length);
+    CHECK(grown != NULL);
+    joined = grown;
+    memcpy(joined + joined_length, piece.data, piece.length);
+    joined_length += piece.length;
+    telosnex_ffmpeg_audio_release(&piece);
+  }
+  CHECK((whole_status == TELOSNEX_FFMPEG_OK) == (status == TELOSNEX_FFMPEG_OK));
+  if (whole_status == TELOSNEX_FFMPEG_OK && status == TELOSNEX_FFMPEG_OK) {
+    CHECK(joined_length == whole.length &&
+          memcmp(joined, whole.data, joined_length) == 0);
+  }
+  telosnex_ffmpeg_audio_decoder_release(decoder);
+  telosnex_ffmpeg_audio_release(&whole);
+  free(joined);
+}
+
 static void check_audio(int mutation_cases) {
   uint32_t wav_length;
   uint8_t *wav = make_wav(1, &wav_length);
@@ -111,6 +169,32 @@ static void check_audio(int mutation_cases) {
   CHECK(audio.truncated == 0 && audio.length >= 95000);
   telosnex_ffmpeg_audio_release(&audio);
   free(long_wav);
+
+  check_audio_pieces(wav, wav_length, 16000, 1, 1000);
+  check_audio_pieces(wav, wav_length, 16000, 1, 1);
+  check_audio_pieces(wav, wav_length, 8000, 2, 100000);
+  check_audio_pieces(kAdtsAacTone, sizeof(kAdtsAacTone), 16000, 1, 777);
+  telosnex_ffmpeg_audio_decoder *decoder = NULL;
+  telosnex_ffmpeg_audio_stream_info info;
+  CHECK(telosnex_ffmpeg_audio_decoder_open(wav, wav_length, 16000, 1, &decoder,
+                                           &info) == TELOSNEX_FFMPEG_OK);
+  CHECK(info.codec == TELOSNEX_FFMPEG_AUDIO_CODEC_PCM &&
+        info.duration_ms >= 990 && info.duration_ms <= 1010);
+  CHECK(telosnex_ffmpeg_audio_decoder_read(decoder, 0, &audio) ==
+        TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT);
+  CHECK(telosnex_ffmpeg_audio_decoder_read(decoder, 0x80000000u, &audio) ==
+        TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT);
+  CHECK(telosnex_ffmpeg_audio_decoder_read(decoder, 100, NULL) ==
+        TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT);
+  telosnex_ffmpeg_audio_decoder_release(decoder);
+  telosnex_ffmpeg_audio_decoder_release(NULL);
+  CHECK(telosnex_ffmpeg_audio_decoder_open(wav, wav_length, 16000, 3, &decoder,
+                                           &info) ==
+        TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT);
+  CHECK(decoder == NULL);
+  CHECK(telosnex_ffmpeg_audio_decoder_open(wav, wav_length, 16000, 1, NULL,
+                                           &info) ==
+        TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT);
 
   memset(&audio, 0xa5, sizeof(audio));
   CHECK(telosnex_ffmpeg_decode_audio_pcm16(NULL, 1, 16000, 1, 0, &audio) ==
@@ -158,6 +242,11 @@ static void check_audio(int mutation_cases) {
     }
     telosnex_ffmpeg_audio_release(&audio);
     check_audio_empty(&audio);
+    if (i % 4 == 0) {
+      check_audio_pieces(mutation, length, 16000, 1 + (uint32_t)(i % 2),
+                         // Not fuzz_next: the mutations stay as they were.
+                         1 + ((uint32_t)i * 2654435761u) % 5000);
+    }
   }
   free(mutation);
   free(wav);

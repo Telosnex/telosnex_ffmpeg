@@ -68,6 +68,13 @@ final class _UnsupportedBackend implements FfmpegBackend {
   }) => throw const FfmpegException(-5, 'Unsupported platform');
 
   @override
+  Future<AudioDecoderBackend> openAudioDecoder(
+    Uint8List encoded, {
+    required int sampleRate,
+    required int channels,
+  }) => throw const FfmpegException(-5, 'Unsupported platform');
+
+  @override
   Future<EncodedImage> transcodeImage(
     Uint8List encoded, {
     required ImageOutput output,

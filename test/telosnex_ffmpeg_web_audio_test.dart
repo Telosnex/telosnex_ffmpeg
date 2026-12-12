@@ -50,6 +50,47 @@ void main() {
     );
   });
 
+  test('openAudio: the pieces are the PCM of decodeAudio', () async {
+    final bytes = await _fetchFixture('speech_aac_lc_stereo.m4a');
+    final whole = await TelosnexFfmpeg.decodeAudio(bytes);
+    final decoder = await TelosnexFfmpeg.openAudio(bytes);
+    expect(decoder.codec, AudioCodec.aac);
+    expect(decoder.duration!.inMicroseconds / 1e6, closeTo(5.85, 0.2));
+    // The other Worker runs operations while the decoder holds one.
+    final other = await TelosnexFfmpeg.decodeAudio(
+      await _fetchFixture('speech_mp3.mp3'),
+    );
+    expect(other.codec, AudioCodec.mp3);
+    final joined = BytesBuilder(copy: false);
+    for (;;) {
+      final audio = await decoder.read(const Duration(milliseconds: 370));
+      if (audio == null) break;
+      joined.add(audio.bytes);
+    }
+    await decoder.release();
+    expect(joined.takeBytes(), whole.bytes);
+    // Both Workers take operations again.
+    await Future.wait([
+      for (var i = 0; i < 2; i++) TelosnexFfmpeg.decodeAudio(bytes),
+    ]);
+  });
+
+  test('openAudio refuses xHE-AAC, and the Worker returns', () async {
+    for (var i = 0; i < 3; i++) {
+      await expectLater(
+        TelosnexFfmpeg.openAudio(
+          await _fetchFixture('speech_xhe_aac_signaled.m4a'),
+        ),
+        throwsA(isA<FfmpegException>().having((e) => e.status, 'status', -5)),
+      );
+    }
+    final decoder = await TelosnexFfmpeg.openAudio(
+      await _fetchFixture('speech_mp3.mp3'),
+    );
+    expect(await decoder.read(const Duration(seconds: 1)), isNotNull);
+    await decoder.release();
+  });
+
   test('maxDuration truncates', () async {
     final audio = await TelosnexFfmpeg.decodeAudio(
       await _fetchFixture('speech_mp3.mp3'),

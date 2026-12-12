@@ -205,6 +205,27 @@ cut; the call fails with `-3` only if no audio decodes. `maxDuration` stops
 the decode and sets `PcmAudio.truncated`. Output is limited to 4 GiB, about
 37 hours of 16 kHz mono.
 
+For long audio, `openAudio` decodes in pieces, so only one piece of PCM is in
+memory. The pieces join to the output of `decodeAudio`:
+
+```dart
+final decoder = await TelosnexFfmpeg.openAudio(bytes);
+try {
+  print(decoder.duration); // The container's, before decoding.
+  for (;;) {
+    final piece = await decoder.read(const Duration(minutes: 10));
+    if (piece == null) break;
+    // Use piece.bytes.
+  }
+} finally {
+  await decoder.release();
+}
+```
+
+The decoder holds a copy of the file until `release`. In a browser it also
+holds one Worker of the pool: other operations share the rest, and with
+`TelosnexFfmpegWeb.workerCount` 1 they wait for the release.
+
 ## Browser platforms
 
 Flutter web apps need no manual setup: the package declares its Worker,
@@ -296,7 +317,8 @@ checks, and reproduction commands are in
 - `.github/workflows/kiln_release.yml`: builds all 12 native targets with the
   hook and publishes them as a GitHub release.
 - `tool/support/abi_boundary_test.c`: positive ownership checks, WAV and
-  AAC-LC audio checks, and 7,168 deterministic malformed
+  AAC-LC audio checks, pieces of the audio decoder against the one-call
+  decode, and 7,168 deterministic malformed
   descriptor/option/encoded-input cases.
 - `tool/fdk_aac/CMakeLists.txt`: builds the static fdk-aac-free library from
   the source list of its `Makefile.am`.

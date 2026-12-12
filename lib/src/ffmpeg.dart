@@ -6,6 +6,7 @@ import 'backend/backend_stub.dart'
     if (dart.library.js_interop) 'backend/backend_web.dart'
     as platform;
 import 'models.dart';
+import 'web_config.dart';
 
 /// Cross-platform entry point for the reduced FFmpeg build.
 ///
@@ -303,16 +304,7 @@ abstract final class TelosnexFfmpeg {
     Duration? maxDuration,
   }) async {
     _validateEncodedBytes(bytes);
-    if (sampleRate < 8000 || sampleRate > 192000) {
-      throw ArgumentError.value(
-        sampleRate,
-        'sampleRate',
-        'must be from 8000 to 192000',
-      );
-    }
-    if (channels != 1 && channels != 2) {
-      throw ArgumentError.value(channels, 'channels', 'must be 1 or 2');
-    }
+    _validateAudioFormat(sampleRate, channels);
     var maxSeconds = 0;
     if (maxDuration != null) {
       if (maxDuration <= Duration.zero) {
@@ -332,6 +324,43 @@ abstract final class TelosnexFfmpeg {
       channels: channels,
       maxSeconds: maxSeconds,
     );
+  }
+
+  /// Opens the first audio stream of [bytes] to decode it in pieces with
+  /// [AudioDecoder.read], so the PCM of long audio need not be in memory at
+  /// once. The conversion and the errors are those of [decodeAudio].
+  ///
+  /// The decoder holds a copy of [bytes] until [AudioDecoder.release]. In a
+  /// browser it holds one of the [TelosnexFfmpegWeb.workerCount] Workers
+  /// until then, too: other operations share the rest, and with one Worker
+  /// they wait for the release.
+  static Future<AudioDecoder> openAudio(
+    Uint8List bytes, {
+    int sampleRate = 16000,
+    int channels = 1,
+  }) async {
+    _validateEncodedBytes(bytes);
+    _validateAudioFormat(sampleRate, channels);
+    final snapshot = platform.snapshotBytes(bytes);
+    final backend = await (await _getBackend()).openAudioDecoder(
+      snapshot,
+      sampleRate: sampleRate,
+      channels: channels,
+    );
+    return AudioDecoder._(backend, sampleRate, channels);
+  }
+
+  static void _validateAudioFormat(int sampleRate, int channels) {
+    if (sampleRate < 8000 || sampleRate > 192000) {
+      throw ArgumentError.value(
+        sampleRate,
+        'sampleRate',
+        'must be from 8000 to 192000',
+      );
+    }
+    if (channels != 1 && channels != 2) {
+      throw ArgumentError.value(channels, 'channels', 'must be 1 or 2');
+    }
   }
 
   static void _validatePngCompression(int compressionLevel) {
@@ -357,5 +386,85 @@ abstract final class TelosnexFfmpeg {
         image.bytes.length > 0xffffffff) {
       throw ArgumentError.value(image, 'image', 'geometry exceeds uint32');
     }
+  }
+}
+
+/// An audio decoder from [TelosnexFfmpeg.openAudio] that returns the PCM in
+/// pieces.
+///
+/// Calls run one at a time, in the order they are made. Call [release] when
+/// done; a decoder that is not released is released when it is garbage
+/// collected.
+final class AudioDecoder {
+  AudioDecoder._(this._backend, this.sampleRate, this.channels)
+    : codec = AudioCodec.fromWireValue(_backend.codec),
+      duration = _backend.durationMs == 0
+          ? null
+          : Duration(milliseconds: _backend.durationMs) {
+    _finalizer.attach(this, _backend, detach: this);
+  }
+
+  static final _finalizer = Finalizer<AudioDecoderBackend>(
+    (backend) => backend.release(),
+  );
+
+  final AudioDecoderBackend _backend;
+  Future<void> _last = Future.value();
+  bool _released = false;
+  bool _ended = false;
+
+  /// The PCM rate of every piece.
+  final int sampleRate;
+
+  /// The PCM channels of every piece.
+  final int channels;
+
+  /// Codec of the source stream.
+  final AudioCodec codec;
+
+  /// The container's duration, if it has one. For some formats it is an
+  /// estimate, such as MP3 without a Xing tag.
+  final Duration? duration;
+
+  /// The next [maxDuration] of PCM, or null after the end. Every piece is
+  /// [maxDuration] long, rounded down to whole frames, except the last.
+  /// [PcmAudio.truncated] is false.
+  ///
+  /// Throws [FfmpegException] with status -3 at the end when no audio
+  /// decoded. After a failure, the decoder takes only [release].
+  Future<PcmAudio?> read(Duration maxDuration) {
+    if (_released) throw StateError('The audio decoder is released');
+    final frames = maxDuration.inMicroseconds * sampleRate ~/ 1000000;
+    if (frames < 1 || frames * channels * 2 > 0xffffffff) {
+      throw ArgumentError.value(
+        maxDuration,
+        'maxDuration',
+        'must be at least one frame and at most 4 GiB of PCM',
+      );
+    }
+    return _serial(() async {
+      if (_ended) return null;
+      final audio = await _backend.read(frames);
+      if (audio.bytes.isNotEmpty) return audio;
+      _ended = true;
+      return null;
+    });
+  }
+
+  /// Frees the decoder after the calls that are running. Safe to call more
+  /// than once.
+  Future<void> release() {
+    if (_released) return _last;
+    _released = true;
+    return _serial(() async {
+      _finalizer.detach(this);
+      _backend.release();
+    });
+  }
+
+  Future<T> _serial<T>(Future<T> Function() call) {
+    final result = _last.then((_) => call());
+    _last = result.then((_) {}, onError: (_) {});
+    return result;
   }
 }
