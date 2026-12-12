@@ -331,9 +331,9 @@ abstract final class TelosnexFfmpeg {
   /// once. The conversion and the errors are those of [decodeAudio].
   ///
   /// The decoder holds a copy of [bytes] until [AudioDecoder.release]. In a
-  /// browser it holds one of the [TelosnexFfmpegWeb.workerCount] Workers
-  /// until then, too: other operations share the rest, and with one Worker
-  /// they wait for the release.
+  /// browser each worker holds at most one open streaming decoder. Further
+  /// opens wait for a release when all [TelosnexFfmpegWeb.workerCount]
+  /// slots are occupied. Other jobs can run between reads.
   static Future<AudioDecoder> openAudio(
     Uint8List bytes, {
     int sampleRate = 16000,

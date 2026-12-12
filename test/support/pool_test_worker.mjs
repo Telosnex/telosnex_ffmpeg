@@ -25,6 +25,10 @@ self.onmessage = ({data}) => {
     });
     return;
   }
+  if (operation === 'openAudio') {
+    self.postMessage({id, result: {handle: 1, codec: 7, durationMs: 100}});
+    return;
+  }
   if (operation !== 'probeImage') {
     self.postMessage({id, error: {status: -1, message: 'unsupported test operation'}});
     return;

@@ -78,4 +78,28 @@ void main() {
     await failed;
     expect((await queued).width, 83);
   });
+  test(
+    'worker loss fails its queued read but not an unrelated probe',
+    () async {
+      final decoder = await TelosnexFfmpeg.openAudio(Uint8List(8));
+      final lost = throwsA(
+        isA<FfmpegException>().having((e) => e.status, 'status', -2),
+      );
+      final crash = expectLater(
+        TelosnexFfmpeg.probeImage(_requestBytes(255, 1, [1])),
+        lost,
+      );
+      // The public probe awaits backend initialization before enqueueing.
+      // Drain those microtasks before submitting the owner-bound read.
+      await Future<void>.delayed(Duration.zero);
+      final read = expectLater(
+        decoder.read(const Duration(milliseconds: 20)),
+        lost,
+      );
+      final next = TelosnexFfmpeg.probeImage(_requestBytes(0, 93, [2]));
+      await Future.wait([crash, read]);
+      await decoder.release();
+      expect((await next).width, 93);
+    },
+  );
 }

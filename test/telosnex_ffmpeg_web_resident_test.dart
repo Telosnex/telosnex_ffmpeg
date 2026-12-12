@@ -36,9 +36,11 @@ void main() {
     TelosnexFfmpegWeb.workerCount = 1;
     TelosnexFfmpegWeb.workerUri = Uri.parse('support/memory_worker.mjs');
   });
-  test(
-    'one worker reuses memory and preserves every sample across image jobs',
-    () async {
+  // Run each variant in a fresh browser (-n serial or -n interleaved)
+  // for independent high-water marks. Wasm memory cannot shrink.
+  for (final interleave in [false, true]) {
+    final mode = interleave ? 'interleaved' : 'serial';
+    test('$mode: one worker reuses memory and preserves every sample', () async {
       final pixels = Uint8List(4 * _kMiB)..fillRange(0, 4 * _kMiB, 255);
       final image = RgbaImage(
         width: 1024,
@@ -51,10 +53,18 @@ void main() {
           (await TelosnexFfmpeg.probeImage(png)).displayWidth;
       final sizes = [await capacity()];
       expect(sizes.first, greaterThan(0));
+      Future<void> checkImage() async {
+        final encoded = await TelosnexFfmpeg.encodePng(
+          image,
+        ).timeout(const Duration(seconds: 5));
+        expect(encoded, png);
+      }
+
       var checked = 0;
       for (var round = 0; round < 8; round++) {
         final input = _wav(round);
         final decoder = await TelosnexFfmpeg.openAudio(input);
+        var jobs = 0;
         var offset = 44;
         try {
           while (true) {
@@ -62,27 +72,30 @@ void main() {
             if (piece == null) break;
             final bytes = piece.bytes;
             for (var i = 0; i < bytes.length; i++) {
-              if (bytes[i] != input[offset + i])
+              if (bytes[i] != input[offset + i]) {
                 fail('PCM mismatch at ${offset + i} in round $round');
+              }
             }
             offset += bytes.length;
             checked += bytes.length;
-            final encoded = await TelosnexFfmpeg.encodePng(
-              image,
-            ).timeout(const Duration(seconds: 5));
-            expect(encoded, png);
+            jobs++;
+            if (interleave) await checkImage();
           }
           expect(offset, input.length);
         } finally {
           await decoder.release();
         }
+        if (!interleave) {
+          for (var i = 0; i < jobs; i++) {
+            await checkImage();
+          }
+        }
         sizes.add(await capacity());
       }
       print(
-        'Verified $checked PCM bytes; Wasm capacity before and after each round: $sizes',
+        '$mode: verified $checked PCM bytes; Wasm capacity before and after each round: $sizes',
       );
       expect(sizes.skip(3), everyElement(lessThanOrEqualTo(sizes[2] + _kMiB)));
-    },
-    timeout: const Timeout(Duration(minutes: 3)),
-  );
+    }, timeout: const Timeout(Duration(minutes: 3)));
+  }
 }

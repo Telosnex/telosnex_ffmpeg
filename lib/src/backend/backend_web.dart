@@ -221,7 +221,7 @@ final class _WebPoolBackend implements FfmpegBackend {
     );
   }
 
-  /// Holds one Worker for the decoder's life: its state is in that Worker.
+  /// Keep one decoder per runtime. Only its operations occupy the worker.
   @override
   Future<AudioDecoderBackend> openAudioDecoder(
     Uint8List encoded, {
@@ -234,40 +234,47 @@ final class _WebPoolBackend implements FfmpegBackend {
         sampleRate: sampleRate,
         channels: channels,
       );
-      return _LeasedAudioDecoder(
-        decoder as _WorkerAudioDecoder,
-        () => _returnLeased(worker),
-      );
-    }, keepsWorker: true);
-  }
-
-  void _returnLeased(_WebWorkerBackend worker) {
-    if (worker._terminated) {
-      // It failed during the lease: replace it.
-      _removeFailedWorker(worker);
-    } else if (_workers.contains(worker)) {
-      _idleWorkers.add(worker);
-    }
-    _pump();
+      worker.hasDecoder = true;
+      return _ResidentAudioDecoder(this, decoder as _WorkerAudioDecoder);
+    }, opensDecoder: true);
   }
 
   Future<T> _enqueue<T>(
     Future<T> Function(_WebWorkerBackend worker) operation, {
-    bool keepsWorker = false,
+    bool opensDecoder = false,
+    _WebWorkerBackend? owner,
   }) {
     final terminalError = _terminalError;
     if (terminalError != null) return Future.error(terminalError);
-    final queued = _QueuedOperation<T>(operation, keepsWorker: keepsWorker);
+    if (owner != null && !_workers.contains(owner)) {
+      return Future.error(_kDecoderLost);
+    }
+    final queued = _QueuedOperation<T>(operation, opensDecoder, owner);
     _operations.add(queued as _QueuedOperation<Object?>);
     _pump();
     return queued.future;
   }
 
   void _pump() {
+    // Oldest runnable job first. A waiting open must never block the
+    // reads and releases that make a decoder slot available.
     while (_idleWorkers.isNotEmpty && _operations.isNotEmpty) {
-      final worker = _idleWorkers.removeFirst();
-      final operation = _operations.removeFirst();
-      unawaited(_dispatch(worker, operation));
+      _QueuedOperation<Object?>? next;
+      _WebWorkerBackend? selected;
+      for (final job in _operations) {
+        for (final worker in _idleWorkers) {
+          if (job.owner != null && job.owner != worker) continue;
+          if (job.opensDecoder && worker.hasDecoder) continue;
+          next = job;
+          selected = worker;
+          break;
+        }
+        if (next != null) break;
+      }
+      if (next == null || selected == null) return;
+      _operations.remove(next);
+      _idleWorkers.remove(selected);
+      unawaited(_dispatch(selected, next));
     }
   }
 
@@ -277,7 +284,7 @@ final class _WebPoolBackend implements FfmpegBackend {
   ) async {
     try {
       operation.complete(await operation.run(worker));
-      if (!operation.keepsWorker) _idleWorkers.add(worker);
+      _idleWorkers.add(worker);
     } on _WorkerFailure catch (failure, stackTrace) {
       operation.completeError(failure.error, stackTrace);
       _removeFailedWorker(worker);
@@ -297,6 +304,13 @@ final class _WebPoolBackend implements FfmpegBackend {
     if (!_workers.remove(worker)) return;
     _idleWorkers.remove(worker);
     worker.terminate();
+    // Handles cannot migrate to the new runtime, even if it reuses the
+    // same numeric pointer. Other queued jobs still have valid inputs.
+    _operations.removeWhere((job) {
+      if (job.owner != worker) return false;
+      job.completeError(_kDecoderLost, StackTrace.current);
+      return true;
+    });
     unawaited(_replaceWorker());
   }
 
@@ -345,11 +359,10 @@ final class _WebPoolBackend implements FfmpegBackend {
 }
 
 final class _QueuedOperation<T> {
-  _QueuedOperation(this._operation, {this.keepsWorker = false});
+  _QueuedOperation(this._operation, this.opensDecoder, this.owner);
 
-  /// On success the Worker stays out of the idle queue: the result returns
-  /// it.
-  final bool keepsWorker;
+  final bool opensDecoder;
+  final _WebWorkerBackend? owner;
 
   final Future<T> Function(_WebWorkerBackend worker) _operation;
   final Completer<T> _completer = Completer<T>();
@@ -383,6 +396,7 @@ final class _WebWorkerBackend implements FfmpegBackend {
   final _pending = <int, Completer<JSObject>>{};
   int _nextRequestId = 0;
   bool _terminated = false;
+  bool hasDecoder = false;
   late final FfmpegCapabilities _capabilities;
   void Function(_WebWorkerBackend worker, FfmpegException error)? onIdleFailure;
 
@@ -955,40 +969,32 @@ final class _WorkerAudioDecoder implements AudioDecoderBackend {
   @override
   Future<PcmAudio> read(int maxFrames) async {
     if (_released) throw StateError('The audio decoder is released');
-    try {
-      final result = _AudioResult.wrap(
-        await _worker._request(
-          (id) => _WorkerRequest(
-            id: id,
-            operation: 'readAudio',
-            handle: _handle,
-            maxFrames: maxFrames,
-          ),
+    final result = _AudioResult.wrap(
+      await _worker._request(
+        (id) => _WorkerRequest(
+          id: id,
+          operation: 'readAudio',
+          handle: _handle,
+          maxFrames: maxFrames,
         ),
-      );
-      return PcmAudio(
-        bytes: result.bytes.toDart,
-        sampleRate: result.sampleRate,
-        channels: result.channels,
-        codec: AudioCodec.fromWireValue(result.codec),
-        sourceSampleRate: result.sourceSampleRate,
-        sourceChannels: result.sourceChannels,
-        truncated: false,
-      );
-    } on _WorkerFailure catch (failure) {
-      throw failure.error;
-    }
+      ),
+    );
+    return PcmAudio(
+      bytes: result.bytes.toDart,
+      sampleRate: result.sampleRate,
+      channels: result.channels,
+      codec: AudioCodec.fromWireValue(result.codec),
+      sourceSampleRate: result.sourceSampleRate,
+      sourceChannels: result.sourceChannels,
+      truncated: false,
+    );
   }
 
   @override
   void release() => releaseAndWait().ignore();
 
-  /// Completes when the Worker freed the decoder and takes a new request.
   Future<void> releaseAndWait() async {
-    if (_released || _worker._terminated) {
-      _released = true;
-      return;
-    }
+    if (_released) return;
     _released = true;
     try {
       await _worker._request(
@@ -996,17 +1002,20 @@ final class _WorkerAudioDecoder implements AudioDecoderBackend {
             _WorkerRequest(id: id, operation: 'releaseAudio', handle: _handle),
       );
     } on Object {
-      // A Worker that fails is replaced; its memory goes with it.
+      // Do not reuse a runtime if we cannot confirm that it freed the input.
+      throw const _WorkerFailure(_kDecoderLost);
     }
   }
 }
 
-/// A Worker decoder of the pool: release returns the Worker.
-final class _LeasedAudioDecoder implements AudioDecoderBackend {
-  _LeasedAudioDecoder(this._decoder, this._returnWorker);
+const _kDecoderLost = FfmpegException(-2, 'Audio decoder worker was lost');
 
+final class _ResidentAudioDecoder implements AudioDecoderBackend {
+  _ResidentAudioDecoder(this._pool, this._decoder);
+
+  final _WebPoolBackend _pool;
   final _WorkerAudioDecoder _decoder;
-  void Function()? _returnWorker;
+  bool _released = false;
 
   @override
   int get codec => _decoder.codec;
@@ -1015,14 +1024,17 @@ final class _LeasedAudioDecoder implements AudioDecoderBackend {
   int get durationMs => _decoder.durationMs;
 
   @override
-  Future<PcmAudio> read(int maxFrames) => _decoder.read(maxFrames);
+  Future<PcmAudio> read(int maxFrames) =>
+      _pool._enqueue((_) => _decoder.read(maxFrames), owner: _decoder._worker);
 
   @override
   void release() {
-    final returnWorker = _returnWorker;
-    _returnWorker = null;
-    if (returnWorker == null) return;
-    _decoder.releaseAndWait().whenComplete(returnWorker).ignore();
+    if (_released) return;
+    _released = true;
+    _pool._enqueue<void>((worker) async {
+      await _decoder.releaseAndWait();
+      worker.hasDecoder = false;
+    }, owner: _decoder._worker).ignore();
   }
 }
 

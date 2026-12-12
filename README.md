@@ -228,9 +228,11 @@ on disk. Pass a resolved local path to a regular file. The caller gets any
 permissions and keeps the file available until `release`. The decoder reads
 and seeks on demand, including past 4 GiB. A file I/O error has status -9.
 
-`openAudio(bytes)` holds a copy of the input until `release`. In a browser it also
-holds one Worker of the pool: other operations share the rest, and with
-`TelosnexFfmpegWeb.workerCount` 1 they wait for the release.
+`openAudio(bytes)` holds a copy of the input until `release`. In a browser,
+each worker can hold one streaming decoder. If all workers have a decoder,
+the next `openAudio` waits for a release. Image jobs and one-shot audio
+decodes can run between reads. Their working memory adds to the resident
+decoder's memory. Release a decoder as soon as you finish reading.
 
 ## Browser platforms
 
