@@ -85,7 +85,7 @@ jobs:
         with:
           platform: ${{ env.BROWSER }}
           compiler: ${{ env.COMPILER }}
-          args: -j 1 test/telosnex_ffmpeg_web_bad_worker_test.dart test/telosnex_ffmpeg_web_test.dart test/telosnex_ffmpeg_web_runtime_files_test.dart test/telosnex_ffmpeg_web_pool_test.dart test/telosnex_ffmpeg_web_serial_pool_test.dart test/telosnex_ffmpeg_web_corpus_test.dart test/telosnex_ffmpeg_web_audio_test.dart test/telosnex_ffmpeg_synthetic_operation_test.dart
+          args: -j 1 test/telosnex_ffmpeg_web_bad_worker_test.dart test/telosnex_ffmpeg_web_test.dart test/telosnex_ffmpeg_web_runtime_files_test.dart test/telosnex_ffmpeg_web_pool_test.dart test/telosnex_ffmpeg_web_serial_pool_test.dart test/telosnex_ffmpeg_web_corpus_test.dart test/telosnex_ffmpeg_web_audio_test.dart test/telosnex_ffmpeg_web_resident_test.dart test/telosnex_ffmpeg_synthetic_operation_test.dart
 
   web-linux-chrome-dart2wasm:
     name: Web Linux x64 Chrome dart2wasm

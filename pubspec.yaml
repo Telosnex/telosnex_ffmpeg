@@ -2,7 +2,7 @@ name: telosnex_ffmpeg
 description: >-
   Image and audio decoding with a pinned FFmpeg build, the same on every
   platform. Native through FFI, web through WebAssembly.
-version: 1.1.1
+version: 1.1.2
 repository: https://github.com/Telosnex/telosnex_ffmpeg
 issue_tracker: https://github.com/Telosnex/telosnex_ffmpeg/issues
 

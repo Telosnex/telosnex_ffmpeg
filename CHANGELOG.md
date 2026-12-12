@@ -1,3 +1,7 @@
+## 1.1.2
+
+- On web, image operations and one-shot audio decodes can run between reads of an open audio decoder. A slow upload no longer blocks those jobs when every worker has a decoder. Each worker still holds at most one streaming decoder. Call `release()` to free its slot.
+
 ## 1.1.1
 
 - `TelosnexFfmpeg.openAudioFile(path)` reads audio from a regular file on native platforms without loading the whole recording into memory. It returns the same `AudioDecoder` as `openAudio(bytes)`. Call `release` to close the file.
