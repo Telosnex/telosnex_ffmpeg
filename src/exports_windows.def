@@ -13,6 +13,7 @@ EXPORTS
   telosnex_ffmpeg_decode_audio_pcm16
   telosnex_ffmpeg_audio_release
   telosnex_ffmpeg_audio_decoder_open
+  telosnex_ffmpeg_audio_decoder_open_file
   telosnex_ffmpeg_audio_decoder_read
   telosnex_ffmpeg_audio_decoder_release
   telosnex_ffmpeg_image_release

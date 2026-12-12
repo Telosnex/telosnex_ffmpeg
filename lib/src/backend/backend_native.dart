@@ -464,6 +464,27 @@ RgbaImage _copyRgbaImage(native.telosnex_ffmpeg_image image) {
   );
 }
 
+Future<AudioDecoderBackend> openAudioFile(
+  String path,
+  int sampleRate,
+  int channels,
+) async {
+  final opened = await Isolate.run(() {
+    final name = path.toNativeUtf8();
+    try {
+      return _openAudioDecoderOnHelperIsolate(
+        name.address,
+        null,
+        sampleRate,
+        channels,
+      );
+    } finally {
+      malloc.free(name);
+    }
+  });
+  return _NativeAudioDecoder(nullptr, opened);
+}
+
 /// What [_openAudioDecoderOnHelperIsolate] returns.
 final class _OpenedAudioDecoder {
   const _OpenedAudioDecoder(this.address, this.codec, this.durationMs);
@@ -475,7 +496,7 @@ final class _OpenedAudioDecoder {
 
 _OpenedAudioDecoder _openAudioDecoderOnHelperIsolate(
   int input,
-  int inputLength,
+  int? inputLength,
   int sampleRate,
   int channels,
 ) {
@@ -483,14 +504,22 @@ _OpenedAudioDecoder _openAudioDecoderOnHelperIsolate(
   final info = calloc<native.telosnex_ffmpeg_audio_stream_info>();
   try {
     _throwForStatus(
-      native.telosnex_ffmpeg_audio_decoder_open(
-        Pointer.fromAddress(input),
-        inputLength,
-        sampleRate,
-        channels,
-        decoder,
-        info,
-      ),
+      inputLength == null
+          ? native.telosnex_ffmpeg_audio_decoder_open_file(
+              Pointer.fromAddress(input),
+              sampleRate,
+              channels,
+              decoder,
+              info,
+            )
+          : native.telosnex_ffmpeg_audio_decoder_open(
+              Pointer.fromAddress(input),
+              inputLength,
+              sampleRate,
+              channels,
+              decoder,
+              info,
+            ),
     );
     return _OpenedAudioDecoder(
       decoder.value.address,
@@ -559,6 +588,6 @@ final class _NativeAudioDecoder implements AudioDecoderBackend {
     if (_released) return;
     _released = true;
     native.telosnex_ffmpeg_audio_decoder_release(Pointer.fromAddress(_decoder));
-    calloc.free(_input);
+    if (_input != nullptr) calloc.free(_input);
   }
 }

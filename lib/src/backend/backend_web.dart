@@ -8,6 +8,8 @@ import '../web_config.dart';
 import '../web_runtime.g.dart';
 import 'backend.dart';
 
+export 'backend_stub.dart' show openAudioFile;
+
 /// Must match `TELOSNEX_FFMPEG_ABI_VERSION` in `src/telosnex_ffmpeg.h` and
 /// `ABI_VERSION` in `lib/web/telosnex_ffmpeg_loader.mjs`.
 const _abiVersion = 6;

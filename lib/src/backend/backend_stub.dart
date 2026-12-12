@@ -5,6 +5,12 @@ import 'backend.dart';
 
 Uint8List snapshotBytes(Uint8List bytes) => bytes;
 
+Future<AudioDecoderBackend> openAudioFile(
+  String path,
+  int sampleRate,
+  int channels,
+) => throw UnsupportedError('File paths require a native platform');
+
 Future<FfmpegBackend> loadBackend() async => const _UnsupportedBackend();
 
 final class _UnsupportedBackend implements FfmpegBackend {

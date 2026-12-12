@@ -236,6 +236,26 @@ external int telosnex_ffmpeg_audio_decoder_open(
   ffi.Pointer<telosnex_ffmpeg_audio_stream_info> info,
 );
 
+/// Native only. Like telosnex_ffmpeg_audio_decoder_open, with a UTF-8 path
+/// to a regular file instead of bytes. The decoder owns the open file until
+/// release. The caller can free the path after this call.
+@ffi.Native<
+  ffi.Int32 Function(
+    ffi.Pointer<ffi.Char>,
+    ffi.Uint32,
+    ffi.Uint32,
+    ffi.Pointer<ffi.Pointer<telosnex_ffmpeg_audio_decoder>>,
+    ffi.Pointer<telosnex_ffmpeg_audio_stream_info>,
+  )
+>()
+external int telosnex_ffmpeg_audio_decoder_open_file(
+  ffi.Pointer<ffi.Char> path,
+  int sample_rate,
+  int channels,
+  ffi.Pointer<ffi.Pointer<telosnex_ffmpeg_audio_decoder>> decoder,
+  ffi.Pointer<telosnex_ffmpeg_audio_stream_info> info,
+);
+
 /// Decodes the next max_frames frames (max_frames * channels * 2 bytes, at
 /// most 4 GiB) into output, which telosnex_ffmpeg_audio_release frees. Every
 /// piece is max_frames frames except the last; after it, a read returns
@@ -298,7 +318,8 @@ enum telosnex_ffmpeg_status {
   TELOSNEX_FFMPEG_ERROR_UNSUPPORTED(-5),
   TELOSNEX_FFMPEG_ERROR_NOT_IMAGE(-6),
   TELOSNEX_FFMPEG_ERROR_ENCODE(-7),
-  TELOSNEX_FFMPEG_ERROR_NOT_AUDIO(-8);
+  TELOSNEX_FFMPEG_ERROR_NOT_AUDIO(-8),
+  TELOSNEX_FFMPEG_ERROR_FILE_IO(-9);
 
   final int value;
   const telosnex_ffmpeg_status(this.value);
@@ -313,6 +334,7 @@ enum telosnex_ffmpeg_status {
     -6 => TELOSNEX_FFMPEG_ERROR_NOT_IMAGE,
     -7 => TELOSNEX_FFMPEG_ERROR_ENCODE,
     -8 => TELOSNEX_FFMPEG_ERROR_NOT_AUDIO,
+    -9 => TELOSNEX_FFMPEG_ERROR_FILE_IO,
     _ => throw ArgumentError(
       'Unknown value for telosnex_ffmpeg_status: $value',
     ),

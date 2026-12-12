@@ -181,6 +181,140 @@ void main() {
     );
   });
 
+  group('openAudioFile', () {
+    for (final name in decodable.keys) {
+      test('file and memory give identical PCM for $name', () async {
+        final expected = await TelosnexFfmpeg.decodeAudio(_fixture(name));
+        final decoder = await TelosnexFfmpeg.openAudioFile('$_fixtures/$name');
+        final bytes = BytesBuilder(copy: false);
+        try {
+          expect(decoder.codec, expected.codec);
+          while (true) {
+            final piece = await decoder.read(const Duration(seconds: 2));
+            if (piece == null) break;
+            bytes.add(piece.bytes);
+          }
+          expect(bytes.takeBytes(), expected.bytes);
+        } finally {
+          await decoder.release();
+        }
+      });
+    }
+
+    test('seeks past 4 GiB to the MP4 index with a Unicode path', () async {
+      final temp = Directory.systemTemp.createTempSync('decoder');
+      addTearDown(() => temp.deleteSync(recursive: true));
+      final file = File('${temp.path}/réunion 录音.m4a');
+      final input = _fixture('speech_aac_lc_stereo.m4a');
+      final data = ByteData.sublistView(input);
+      var pos = 0;
+      while (pos + 8 <= input.length && data.getUint32(pos + 4) != 0x6d6f6f76) {
+        final size = data.getUint32(pos);
+        expect(size, greaterThanOrEqualTo(8));
+        pos += size;
+      }
+      expect(pos, lessThan(input.length));
+      // Replace moov with a same-size 'free' to keep sample offsets intact.
+      // Put the real index after a second, sparse 'free' box at the end.
+      final indexSize = data.getUint32(pos);
+      final free = Uint8List.fromList(input);
+      ByteData.sublistView(free).setUint32(pos + 4, 0x66726565);
+      // Avoid allocating gigabytes on a non-sparse NTFS file.
+      final hole = Platform.isWindows ? 65536 : 1 << 32;
+      final box = ByteData(16)
+        ..setUint32(0, 1)
+        ..setUint32(4, 0x66726565)
+        ..setUint64(8, hole);
+      file.openSync(mode: FileMode.write)
+        ..writeFromSync(free)
+        ..writeFromSync(box.buffer.asUint8List())
+        ..setPositionSync(input.length + hole)
+        ..writeFromSync(input, pos, pos + indexSize)
+        ..closeSync();
+      final decoder = await TelosnexFfmpeg.openAudioFile(
+        file.path,
+        sampleRate: 8000,
+        channels: 2,
+      );
+      try {
+        final expected = await TelosnexFfmpeg.decodeAudio(
+          input,
+          sampleRate: 8000,
+          channels: 2,
+        );
+        expect(
+          (await decoder.read(const Duration(seconds: 8)))!.bytes,
+          expected.bytes,
+        );
+      } finally {
+        await decoder.release();
+      }
+    });
+
+    test('a file truncated mid-read does not give a successful EOF', () async {
+      final dir = Directory.systemTemp.createTempSync('decoder');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/live.wav');
+      // Longer than the probe and the AVIO buffer.
+      const size = 8 * 1024 * 1024;
+      final wav = ByteData(44)
+        ..setUint32(0, 0x52494646)
+        ..setUint32(4, size + 36, Endian.little)
+        ..setUint32(8, 0x57415645)
+        ..setUint32(12, 0x666d7420)
+        ..setUint32(16, 16, Endian.little)
+        ..setUint16(20, 1, Endian.little)
+        ..setUint16(22, 1, Endian.little)
+        ..setUint32(24, 16000, Endian.little)
+        ..setUint32(28, 32000, Endian.little)
+        ..setUint16(32, 2, Endian.little)
+        ..setUint16(34, 16, Endian.little)
+        ..setUint32(36, 0x64617461)
+        ..setUint32(40, size, Endian.little);
+      file.openSync(mode: FileMode.write)
+        ..writeFromSync(wav.buffer.asUint8List())
+        ..truncateSync(size + 44)
+        ..closeSync();
+      final decoder = await TelosnexFfmpeg.openAudioFile(file.path);
+      try {
+        file.writeAsBytesSync([]);
+        await expectLater(
+          decoder.read(const Duration(minutes: 5)),
+          throwsA(isA<FfmpegException>().having((e) => e.status, 'status', -9)),
+        );
+      } finally {
+        await decoder.release();
+        await decoder.release();
+      }
+    });
+
+    test(
+      'rejects invalid names, missing files and unsupported codecs',
+      () async {
+        for (final path in ['', '$_fixtures/speech_mp3.mp3\x00other']) {
+          await expectLater(
+            TelosnexFfmpeg.openAudioFile(path),
+            throwsArgumentError,
+          );
+        }
+        for (final path in ['$_fixtures/missing.wav', _fixtures]) {
+          await expectLater(
+            TelosnexFfmpeg.openAudioFile(path),
+            throwsA(
+              isA<FfmpegException>().having((e) => e.status, 'status', -9),
+            ),
+          );
+        }
+        await expectLater(
+          TelosnexFfmpeg.openAudioFile(
+            '$_fixtures/speech_xhe_aac_signaled.m4a',
+          ),
+          throwsA(isA<FfmpegException>().having((e) => e.status, 'status', -5)),
+        );
+      },
+    );
+  });
+
   group('openAudio', () {
     /// Every piece of [name], [piece] long, joined.
     Future<Uint8List> inPieces(

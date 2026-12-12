@@ -1,5 +1,16 @@
 #include "telosnex_ffmpeg.h"
 
+#if !defined(__EMSCRIPTEN__) && defined(TELOSNEX_FFMPEG_WITH_FFMPEG)
+#define TELOSNEX_FFMPEG_FILE_INPUT 1
+#include <fcntl.h>
+#include <sys/stat.h>
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <io.h>
+#endif
+#endif
+
 #include <errno.h>
 #include <limits.h>
 #include <stdlib.h>
@@ -2080,11 +2091,116 @@ static int32_t telosnex_ffmpeg_pcm_append(telosnex_ffmpeg_pcm_output *output,
 
 #endif
 
+#if defined(TELOSNEX_FFMPEG_FILE_INPUT)
+// Give FFmpeg a seekable AVIOContext, never a URL. This keeps its protocols
+// disabled and avoids both the memory copy and the uint32 input length.
+typedef struct telosnex_ffmpeg_file_input {
+  int fd;
+  int64_t size;
+  int64_t position;
+  int failed;
+} telosnex_ffmpeg_file_input;
+
+#if defined(_WIN32)
+#define tn_close _close
+#define tn_read _read
+#define tn_seek _lseeki64
+#else
+#define tn_close close
+#define tn_read read
+#if defined(__ANDROID__) && !defined(__LP64__)
+#define tn_seek lseek64
+#else
+#define tn_seek lseek
+#endif
+#endif
+
+static int telosnex_ffmpeg_open_file(telosnex_ffmpeg_file_input *file,
+                                     const char *path) {
+#if defined(_WIN32)
+  int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1,
+                                   NULL, 0);
+  if (length == 0) return TELOSNEX_FFMPEG_ERROR_FILE_IO;
+  wchar_t *wide = calloc((size_t)length, sizeof(wchar_t));
+  if (wide == NULL) return TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
+  int fd = -1;
+  if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, wide, length)) {
+    fd = _wopen(wide, _O_RDONLY | _O_BINARY | _O_NOINHERIT);
+  }
+  free(wide);
+  if (fd < 0) return TELOSNEX_FFMPEG_ERROR_FILE_IO;
+  struct _stat64 st;
+  int regular = _fstat64(fd, &st) == 0 && (st.st_mode & _S_IFMT) == _S_IFREG;
+#else
+  // Never block on a pipe. The caller resolves symlinks before opening.
+  int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW);
+  if (fd < 0) return TELOSNEX_FFMPEG_ERROR_FILE_IO;
+#if defined(__ANDROID__) && !defined(__LP64__)
+  struct stat64 st;
+  int regular = fstat64(fd, &st) == 0 && S_ISREG(st.st_mode);
+#else
+  struct stat st;
+  int regular = fstat(fd, &st) == 0 && S_ISREG(st.st_mode);
+#endif
+#endif
+  if (!regular || st.st_size < 0) {
+    tn_close(fd);
+    return TELOSNEX_FFMPEG_ERROR_FILE_IO;
+  }
+  file->fd = fd;
+  file->size = st.st_size;
+  return TELOSNEX_FFMPEG_OK;
+}
+
+static int telosnex_ffmpeg_read_file(void *opaque, uint8_t *buffer, int size) {
+  telosnex_ffmpeg_file_input *file = opaque;
+  int64_t remaining = file->size - file->position;
+  if (remaining == 0) return AVERROR_EOF;
+  if (remaining < size) size = (int)remaining;
+  int count;
+  do {
+    count = (int)tn_read(file->fd, buffer, size);
+  } while (count < 0 && errno == EINTR);
+  if (count <= 0) {
+    // An early EOF (file truncated mid-read) is not a complete recording.
+    file->failed = 1;
+    return AVERROR(EIO);
+  }
+  file->position += count;
+  return count;
+}
+
+static int64_t telosnex_ffmpeg_seek_file(void *opaque, int64_t offset,
+                                          int whence) {
+  telosnex_ffmpeg_file_input *file = opaque;
+  if (whence & AVSEEK_SIZE) return file->size;
+  int64_t base;
+  switch (whence & ~AVSEEK_FORCE) {
+    case SEEK_SET: base = 0; break;
+    case SEEK_CUR: base = file->position; break;
+    case SEEK_END: base = file->size; break;
+    default: return AVERROR(EINVAL);
+  }
+  if (offset < -base || offset > file->size - base) return AVERROR(EINVAL);
+  int64_t position = base + offset;
+  if (tn_seek(file->fd, position, SEEK_SET) != position) {
+    file->failed = 1;
+    return AVERROR(EIO);
+  }
+  file->position = position;
+  return position;
+}
+#endif
+
 // The state of one audio decode: telosnex_ffmpeg_decode_audio_pcm16 runs one
 // from start to end, telosnex_ffmpeg_audio_decoder_read a piece at a time.
 struct telosnex_ffmpeg_audio_decoder {
 #if defined(TELOSNEX_FFMPEG_WITH_FFMPEG)
   telosnex_ffmpeg_memory_input memory_input;
+#if defined(TELOSNEX_FFMPEG_FILE_INPUT)
+  telosnex_ffmpeg_file_input file;
+  int has_file;
+#endif
   AVIOContext *avio_context;
   AVFormatContext *format_context;
   AVCodecContext *codec_context;
@@ -2136,6 +2252,9 @@ static void telosnex_ffmpeg_audio_decoder_close(
     av_freep(&decoder->avio_context->buffer);
     avio_context_free(&decoder->avio_context);
   }
+#if defined(TELOSNEX_FFMPEG_FILE_INPUT)
+  if (decoder->has_file) tn_close(decoder->file.fd);
+#endif
 }
 
 // Opens the first audio stream of input. On failure the caller closes the
@@ -2147,7 +2266,18 @@ static int32_t telosnex_ffmpeg_audio_decoder_start(
     uint32_t sample_rate,
     uint32_t channels) {
   telosnex_ffmpeg_prepare_ffmpeg();
-  const int avio_buffer_size = 4096;
+  int avio_buffer_size = 4096;
+  void *opaque = &decoder->memory_input;
+  int (*read_input)(void *, uint8_t *, int) = telosnex_ffmpeg_read_memory;
+  int64_t (*seek_input)(void *, int64_t, int) = telosnex_ffmpeg_seek_memory;
+#if defined(TELOSNEX_FFMPEG_FILE_INPUT)
+  if (decoder->has_file) {
+    avio_buffer_size = 64 * 1024;
+    opaque = &decoder->file;
+    read_input = telosnex_ffmpeg_read_file;
+    seek_input = telosnex_ffmpeg_seek_file;
+  }
+#endif
   decoder->sample_rate = sample_rate;
   decoder->channels = channels;
   decoder->resampler_format = AV_SAMPLE_FMT_NONE;
@@ -2161,8 +2291,7 @@ static int32_t telosnex_ffmpeg_audio_decoder_start(
   uint8_t *avio_buffer = (uint8_t *)av_malloc((size_t)avio_buffer_size);
   if (avio_buffer == NULL) return TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
   decoder->avio_context = avio_alloc_context(
-      avio_buffer, avio_buffer_size, 0, &decoder->memory_input,
-      telosnex_ffmpeg_read_memory, NULL, telosnex_ffmpeg_seek_memory);
+      avio_buffer, avio_buffer_size, 0, opaque, read_input, NULL, seek_input);
   if (decoder->avio_context == NULL) {
     av_free(avio_buffer);
     return TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
@@ -2415,7 +2544,8 @@ TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_decode_audio_pcm16(
 #endif
 }
 
-TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_audio_decoder_open(
+static int32_t telosnex_ffmpeg_open_audio(
+    const char *path,
     const uint8_t *input,
     uint32_t input_length,
     uint32_t sample_rate,
@@ -2427,7 +2557,7 @@ TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_audio_decoder_open(
   }
   *decoder = NULL;
   memset(info, 0, sizeof(*info));
-  if (input == NULL || input_length == 0 || sample_rate < 8000 ||
+  if ((!path && (input == NULL || input_length == 0)) || sample_rate < 8000 ||
       sample_rate > 192000 || (channels != 1 && channels != 2)) {
     return TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT;
   }
@@ -2435,8 +2565,24 @@ TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_audio_decoder_open(
   telosnex_ffmpeg_audio_decoder *opened =
       (telosnex_ffmpeg_audio_decoder *)calloc(1, sizeof(*opened));
   if (opened == NULL) return TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
+  if (path != NULL) {
+#if defined(TELOSNEX_FFMPEG_FILE_INPUT)
+    int32_t status = telosnex_ffmpeg_open_file(&opened->file, path);
+    if (status != TELOSNEX_FFMPEG_OK) {
+      free(opened);
+      return status;
+    }
+    opened->has_file = 1;
+#else
+    free(opened);
+    return TELOSNEX_FFMPEG_ERROR_UNSUPPORTED;
+#endif
+  }
   int32_t status = telosnex_ffmpeg_audio_decoder_start(
       opened, input, input_length, sample_rate, channels);
+#if defined(TELOSNEX_FFMPEG_FILE_INPUT)
+  if (opened->file.failed) status = TELOSNEX_FFMPEG_ERROR_FILE_IO;
+#endif
   info->codec = opened->codec;
   if (status != TELOSNEX_FFMPEG_OK) {
     telosnex_ffmpeg_audio_decoder_release(opened);
@@ -2448,6 +2594,27 @@ TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_audio_decoder_open(
 #else
   return TELOSNEX_FFMPEG_ERROR_FFMPEG_NOT_LINKED;
 #endif
+}
+
+TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_audio_decoder_open(
+    const uint8_t *input,
+    uint32_t input_length,
+    uint32_t sample_rate,
+    uint32_t channels,
+    telosnex_ffmpeg_audio_decoder **decoder,
+    telosnex_ffmpeg_audio_stream_info *info) {
+  return telosnex_ffmpeg_open_audio(NULL, input, input_length, sample_rate,
+                                   channels, decoder, info);
+}
+
+TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_audio_decoder_open_file(
+    const char *path,
+    uint32_t sample_rate,
+    uint32_t channels,
+    telosnex_ffmpeg_audio_decoder **decoder,
+    telosnex_ffmpeg_audio_stream_info *info) {
+  return telosnex_ffmpeg_open_audio(path, NULL, 0, sample_rate, channels,
+                                   decoder, info);
 }
 
 TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_audio_decoder_read(
@@ -2472,6 +2639,9 @@ TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_audio_decoder_read(
   }
   if (status == TELOSNEX_FFMPEG_OK) {
     status = telosnex_ffmpeg_audio_decoder_fill(decoder, wanted);
+#if defined(TELOSNEX_FFMPEG_FILE_INPUT)
+    if (decoder->file.failed) status = TELOSNEX_FFMPEG_ERROR_FILE_IO;
+#endif
   }
   if (status == TELOSNEX_FFMPEG_OK && decoder->finished &&
       decoder->frames_decoded == 0) {
@@ -2575,6 +2745,8 @@ TELOSNEX_FFMPEG_EXPORT const char *telosnex_ffmpeg_error_message(int32_t status)
       return "RGBA pixels could not be encoded";
     case TELOSNEX_FFMPEG_ERROR_NOT_AUDIO:
       return "input is not recognized audio";
+    case TELOSNEX_FFMPEG_ERROR_FILE_IO:
+      return "could not open or read the audio file";
     default:
       return "unknown telosnex_ffmpeg error";
   }

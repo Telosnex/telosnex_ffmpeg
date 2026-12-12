@@ -350,6 +350,28 @@ abstract final class TelosnexFfmpeg {
     return AudioDecoder._(backend, sampleRate, channels);
   }
 
+  /// Like [openAudio], but reads a regular file from disk on demand. Native
+  /// only. Pass a resolved local [path], not a URL or a symbolic link.
+  /// The decoder keeps the file open until [AudioDecoder.release].
+  ///
+  /// Throws [FfmpegException] with status -9 for a file I/O error.
+  static Future<AudioDecoder> openAudioFile(
+    String path, {
+    int sampleRate = 16000,
+    int channels = 1,
+  }) async {
+    if (path.isEmpty || path.contains('\x00')) {
+      throw ArgumentError.value(path, 'path');
+    }
+    _validateAudioFormat(sampleRate, channels);
+    if (!const bool.fromEnvironment('dart.library.ffi')) {
+      throw UnsupportedError('File paths require a native platform');
+    }
+    await _getBackend();
+    final decoder = await platform.openAudioFile(path, sampleRate, channels);
+    return AudioDecoder._(decoder, sampleRate, channels);
+  }
+
   static void _validateAudioFormat(int sampleRate, int channels) {
     if (sampleRate < 8000 || sampleRate > 192000) {
       throw ArgumentError.value(
@@ -389,8 +411,8 @@ abstract final class TelosnexFfmpeg {
   }
 }
 
-/// An audio decoder from [TelosnexFfmpeg.openAudio] that returns the PCM in
-/// pieces.
+/// An audio decoder from [TelosnexFfmpeg.openAudio] or
+/// [TelosnexFfmpeg.openAudioFile] that returns the PCM in pieces.
 ///
 /// Calls run one at a time, in the order they are made. Call [release] when
 /// done; a decoder that is not released is released when it is garbage

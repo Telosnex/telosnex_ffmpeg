@@ -466,6 +466,7 @@ ${prefix}telosnex_ffmpeg_scale_rgba
 ${prefix}telosnex_ffmpeg_decode_audio_pcm16
 ${prefix}telosnex_ffmpeg_audio_release
 ${prefix}telosnex_ffmpeg_audio_decoder_open
+${prefix}telosnex_ffmpeg_audio_decoder_open_file
 ${prefix}telosnex_ffmpeg_audio_decoder_read
 ${prefix}telosnex_ffmpeg_audio_decoder_release
 ${prefix}telosnex_ffmpeg_image_release

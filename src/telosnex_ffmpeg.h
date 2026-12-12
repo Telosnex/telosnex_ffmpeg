@@ -27,7 +27,8 @@ typedef enum telosnex_ffmpeg_status {
   TELOSNEX_FFMPEG_ERROR_UNSUPPORTED = -5,
   TELOSNEX_FFMPEG_ERROR_NOT_IMAGE = -6,
   TELOSNEX_FFMPEG_ERROR_ENCODE = -7,
-  TELOSNEX_FFMPEG_ERROR_NOT_AUDIO = -8
+  TELOSNEX_FFMPEG_ERROR_NOT_AUDIO = -8,
+  TELOSNEX_FFMPEG_ERROR_FILE_IO = -9
 } telosnex_ffmpeg_status;
 
 typedef enum telosnex_ffmpeg_pixel_format {
@@ -303,6 +304,16 @@ TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_decode_audio_pcm16(
 TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_audio_decoder_open(
     const uint8_t *input,
     uint32_t input_length,
+    uint32_t sample_rate,
+    uint32_t channels,
+    telosnex_ffmpeg_audio_decoder **decoder,
+    telosnex_ffmpeg_audio_stream_info *info);
+
+// Native only. Like telosnex_ffmpeg_audio_decoder_open, with a UTF-8 path
+// to a regular file instead of bytes. The decoder owns the open file until
+// release. The caller can free the path after this call.
+TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_audio_decoder_open_file(
+    const char *path,
     uint32_t sample_rate,
     uint32_t channels,
     telosnex_ffmpeg_audio_decoder **decoder,

@@ -1,3 +1,8 @@
+## 1.1.1
+
+- `TelosnexFfmpeg.openAudioFile(path)` reads audio from a regular file on native platforms without loading the whole recording into memory. It returns the same `AudioDecoder` as `openAudio(bytes)`. Call `release` to close the file.
+- New C export `telosnex_ffmpeg_audio_decoder_open_file` and status -9 (`TELOSNEX_FFMPEG_ERROR_FILE_IO`). Existing calls keep ABI 6.
+
 ## 1.1.0
 
 - `TelosnexFfmpeg.openAudio` returns an `AudioDecoder` that decodes in pieces: `read(maxDuration)` returns the next piece of PCM, or null after the end. The PCM of long audio need not be in memory at once: 8 hours of MP3 decode in 10-minute pieces with a peak of about 420 MB in the test process, where `decodeAudio` would need 920 MB for the PCM. The pieces join to the bytes of `decodeAudio`. `AudioDecoder.duration` is the container's duration before decoding, and `codec` the stream's. In a browser the decoder holds one Worker of the pool until `release`.
