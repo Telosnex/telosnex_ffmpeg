@@ -56,7 +56,7 @@ void main() {
     final decoder = await TelosnexFfmpeg.openAudio(bytes);
     expect(decoder.codec, AudioCodec.aac);
     expect(decoder.duration!.inMicroseconds / 1e6, closeTo(5.85, 0.2));
-    // The other Worker runs operations while the decoder holds one.
+    // A one-shot decode can run between reads.
     final other = await TelosnexFfmpeg.decodeAudio(
       await _fetchFixture('speech_mp3.mp3'),
     );
@@ -90,6 +90,59 @@ void main() {
     expect(await decoder.read(const Duration(seconds: 1)), isNotNull);
     await decoder.release();
   });
+
+  test(
+    'a queued third open does not block images or reads on either worker',
+    () async {
+      final aac = await _fetchFixture('speech_aac_lc_stereo.m4a');
+      final mp3 = await _fetchFixture('speech_mp3.mp3');
+      final expected = await Future.wait([
+        TelosnexFfmpeg.decodeAudio(aac),
+        TelosnexFfmpeg.decodeAudio(mp3),
+      ]);
+      final pair = await Future.wait([
+        TelosnexFfmpeg.openAudio(aac),
+        TelosnexFfmpeg.openAudio(mp3),
+      ]);
+      var admitted = false;
+      final third = TelosnexFfmpeg.openAudio(mp3).then((decoder) {
+        admitted = true;
+        return decoder;
+      });
+      try {
+        final image = RgbaImage(
+          width: 1,
+          height: 1,
+          stride: 4,
+          bytes: Uint8List(4),
+        );
+        final png = await TelosnexFfmpeg.encodePng(
+          image,
+        ).timeout(const Duration(seconds: 5));
+        expect(admitted, isFalse);
+        Future<void> drain(int i) async {
+          final pcm = BytesBuilder(copy: false);
+          while (true) {
+            final read = pair[i].read(const Duration(milliseconds: 217));
+            final probe = TelosnexFfmpeg.probeImage(png);
+            final piece = await read;
+            expect((await probe).width, 1);
+            if (piece == null) break;
+            pcm.add(piece.bytes);
+          }
+          expect(pcm.takeBytes(), expected[i].bytes);
+        }
+
+        await Future.wait([drain(0), drain(1)]);
+        expect(admitted, isFalse);
+      } finally {
+        for (final decoder in pair) {
+          await decoder.release();
+        }
+        await (await third).release();
+      }
+    },
+  );
 
   test('maxDuration truncates', () async {
     final audio = await TelosnexFfmpeg.decodeAudio(
