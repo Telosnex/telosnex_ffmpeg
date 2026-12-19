@@ -44,3 +44,4 @@ migrate_working_dir/
 /native_test/.dart_tool/
 /native_test/pubspec.lock
 /native_test/test/failures/
+/third_party/opus/

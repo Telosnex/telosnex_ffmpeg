@@ -77,3 +77,9 @@ abstract interface class AudioDecoderBackend {
   /// Frees the decoder and its input. Safe to call more than once.
   void release();
 }
+
+/// One serialized stream of raw voice packets.
+abstract interface class OpusBackend {
+  Future<Uint8List> process(Uint8List input);
+  Future<void> release();
+}

@@ -8,7 +8,7 @@ ffmpeg_commit=74e4393595cf2b5857f0da925c4e0dd74ea306e5
 aom_commit=b141d9c45db236335351c8a4b2a14b3ade27c937
 zlib_commit=99623ef7097352da7993ba614161fd6a311e046e
 fdk_aac_commit=9896ddc0d08bb3f764f01d5e372bec1c068ad8f5
-profile_version=10
+profile_version=11
 
 # Audio of telosnex_ffmpeg_decode_audio_pcm16, in addition to the image
 # formats. AAC decodes only with libfdk_aac (fdk-aac-free): AAC-LC, and the
@@ -35,9 +35,9 @@ compilers directly or the provided Docker wrappers.
 
 hook/build.dart runs this script for a source build and sets:
   TELOSNEX_FFMPEG_FFMPEG_SOURCE, TELOSNEX_FFMPEG_AOM_SOURCE, TELOSNEX_FFMPEG_ZLIB_SOURCE,
-  TELOSNEX_FFMPEG_FDK_AAC_SOURCE
+  TELOSNEX_FFMPEG_FDK_AAC_SOURCE, TELOSNEX_FFMPEG_OPUS_SOURCE
                              the pinned checkouts of native_artifacts/sources.json
-                             (default: ffmpeg, aom, zlib and fdk-aac in
+                             (default: ffmpeg, aom, zlib, opus and fdk-aac in
                              TELOSNEX_FFMPEG_THIRD_PARTY, default third_party)
   TELOSNEX_FFMPEG_BUILD_ROOT    intermediate files (default: build/native/<target>-v<profile>)
   TELOSNEX_FFMPEG_OUTPUT        the library (default: build/native_artifacts/<target>/<file>)
@@ -72,6 +72,8 @@ require_commit() {
 require_commit "$ffmpeg_source" "$ffmpeg_commit" FFmpeg
 require_commit "$aom_source" "$aom_commit" libaom
 require_commit "$zlib_source" "$zlib_commit" zlib
+opus_source="${TELOSNEX_FFMPEG_OPUS_SOURCE:-$third_party/opus}"
+require_commit "$opus_source" 22244de5a79bd1d6d623c32e72bf1954b56235be opus
 require_commit "$fdk_aac_source" "$fdk_aac_commit" fdk-aac
 command -v cmake >/dev/null || { echo 'cmake is required' >&2; exit 1; }
 
@@ -381,6 +383,14 @@ if [[ ! -f "$aom_build/.telosnex_ffmpeg_complete" ]]; then
   touch "$aom_build/.telosnex_ffmpeg_complete"
 fi
 
+opus_build="$build_root/opus"
+cmake -S "$opus_source" -B "$opus_build" \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+  -DCMAKE_C_COMPILER="$cc" -DCMAKE_C_FLAGS="$common_cflags" \
+  -DOPUS_BUILD_SHARED_LIBRARY=OFF -DOPUS_BUILD_TESTING=OFF \
+  "${cmake_platform_args[@]}"
+cmake --build "$opus_build" --target opus --parallel "$jobs"
+
 # fdk-aac-free: the AAC-LC decoder of FFmpeg's libfdk_aac. The fork has no
 # HE-AAC, HE-AAC v2 or xHE-AAC tools; tool/fdk_aac/CMakeLists.txt fails if
 # they are present.
@@ -454,6 +464,9 @@ exports="$build_root/exports.txt"
 if [[ "$os" == macos || "$os" == ios ]]; then prefix=_; else prefix=; fi
 cat > "$exports" <<EOF
 ${prefix}telosnex_ffmpeg_abi_version
+${prefix}telosnex_ffmpeg_opus_open
+${prefix}telosnex_ffmpeg_opus_process
+${prefix}telosnex_ffmpeg_opus_release
 ${prefix}telosnex_ffmpeg_build_info
 ${prefix}telosnex_ffmpeg_has_ffmpeg
 ${prefix}telosnex_ffmpeg_probe_image
@@ -493,7 +506,8 @@ else
   export_flags=(-Wl,--version-script="$version_script" -Wl,--exclude-libs,ALL)
 fi
 
-"$cc" "${shared_flags[@]}" "$root/src/telosnex_ffmpeg.c" \
+"$cc" "${shared_flags[@]}" "$root/src/telosnex_ffmpeg.c" "$root/src/opus.c" \
+  -I"$opus_source/include" "$opus_build/libopus.a" \
   -I"$root/src" -I"$ffmpeg_prefix/include" \
   -DTELOSNEX_FFMPEG_WITH_FFMPEG=1 $common_cflags $common_ldflags \
   "$ffmpeg_prefix/lib/libavformat.a" \
@@ -512,12 +526,12 @@ case "$os" in
     [[ "$actual_arch" == "$artifact_arch" ]] || {
       echo "Wrong artifact architecture: expected $artifact_arch, got $actual_arch" >&2; exit 1;
     }
-    if otool -L "$artifact" | grep -E '/opt/homebrew|/usr/local|libav(codec|format|util)|libsw(scale|resample)|libaom|libfdk|libz'; then
+    if otool -L "$artifact" | grep -E '/opt/homebrew|/usr/local|libav(codec|format|util)|libsw(scale|resample)|libopus|libaom|libfdk|libz'; then
       echo 'Artifact unexpectedly has a non-system codec dependency.' >&2; exit 1;
     fi
     ;;
   android|linux)
-    if "$verification_tool" -d "$artifact" | grep -E 'libav(codec|format|util)|libsw(scale|resample)|libaom|libfdk|libz'; then
+    if "$verification_tool" -d "$artifact" | grep -E 'libav(codec|format|util)|libsw(scale|resample)|libopus|libaom|libfdk|libz'; then
       echo 'Artifact unexpectedly has a codec dependency.' >&2; exit 1;
     fi
     ;;
@@ -528,11 +542,11 @@ case "$os" in
           echo 'Unexpected PE machine: expected IMAGE_FILE_MACHINE_ARM64.' >&2; exit 1;
         }
       if "$verification_tool" --coff-imports "$artifact" | grep -Ei \
-        'Name:.*(avcodec|avformat|avutil|swscale|swresample|fdk|aom|zlib|libgcc|libc\+\+|libunwind|winpthread)'; then
+        'Name:.*(avcodec|avformat|avutil|swscale|swresample|fdk|opus|aom|zlib|libgcc|libc\+\+|libunwind|winpthread)'; then
         echo 'Artifact unexpectedly has a bundled-library/runtime dependency.' >&2; exit 1;
       fi
     elif "$verification_tool" -p "$artifact" | grep -Ei \
-      'DLL Name:.*(avcodec|avformat|avutil|swscale|swresample|fdk|aom|zlib|libgcc|libstdc|winpthread)'; then
+      'DLL Name:.*(avcodec|avformat|avutil|swscale|swresample|fdk|opus|aom|zlib|libgcc|libstdc|winpthread)'; then
       echo 'Artifact unexpectedly has a bundled-library/runtime dependency.' >&2; exit 1;
     fi
     ;;

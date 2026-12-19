@@ -4,7 +4,8 @@
 /// separately compiled C/WebAssembly module behind the same API.
 library;
 
-export 'src/ffmpeg.dart' show AudioDecoder, TelosnexFfmpeg;
+export 'src/ffmpeg.dart'
+    show AudioDecoder, OpusEncoder, OpusDecoder, TelosnexFfmpeg;
 export 'src/web_config.dart' show TelosnexFfmpegWeb;
 export 'src/models.dart'
     show

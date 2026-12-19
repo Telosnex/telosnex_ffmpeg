@@ -170,6 +170,40 @@ requested. AVIF grids and ICC color management are not currently applied.
 
 ## Audio
 
+### Streaming Opus packets
+
+For a voice session, use one encoder for the microphone and one decoder for
+incoming audio. Each holds its state in a native helper isolate or a dedicated
+browser Worker. Release them after the last packet. No file or RTP header is
+added. For Ogg or WebM files use `decodeAudio` instead.
+
+```dart
+final encoder = await TelosnexFfmpeg.createOpusEncoder();
+try {
+  // One 20 ms frame: 480 signed little-endian mono samples at 24 kHz.
+  final packet = await encoder.encode(pcm960Bytes);
+  send(packet);
+} finally {
+  await encoder.release();
+}
+
+final decoder = await TelosnexFfmpeg.createOpusDecoder();
+try {
+  final pcm = await decoder.decode(receivedPacket);
+  play(pcm);
+} finally {
+  await decoder.release();
+}
+```
+
+The encoder targets 32 kbit/s, complexity 5. The decoder accepts up to
+1,500 bytes per packet and returns 24 kHz mono PCM16 (up to 120 ms).
+Use `decoder.concealLoss()` for a missing 20 ms packet. The caller handles
+ordering, jitter and playback. Calls execute in submission order. Await each
+operation to limit queue growth.
+
+### Audio files
+
 `decodeAudio` decodes the first audio stream of a file in memory and converts
 it to interleaved signed 16-bit little-endian PCM at 8 to 192 kHz, mono or
 stereo, with libswresample. It decodes:
@@ -407,7 +441,8 @@ Without `--from`, `install-dev` downloads the released files of
 For a real browser run, link or copy the fixture to
 `benchmark/wallpaper.jpg`, serve the package root, and open
 `benchmark/benchmark_wallpaper_web.html` in Chrome. The final module is about
-3.4 MiB with the pinned FFmpeg 9.1 release, libaom 3.15.3, fdk-aac-free, the
+3.7 MiB with the pinned FFmpeg 9.1 release, libaom 3.15.3, libopus 1.6.1,
+fdk-aac-free, the
 nine image formats and the audio formats listed above, and JPEG/PNG encoders.
 
 Build native libraries from immutable source commits into

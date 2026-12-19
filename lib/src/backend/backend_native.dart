@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ffi';
 import 'dart:isolate';
 import 'dart:typed_data';
@@ -589,5 +590,92 @@ final class _NativeAudioDecoder implements AudioDecoderBackend {
     _released = true;
     native.telosnex_ffmpeg_audio_decoder_release(Pointer.fromAddress(_decoder));
     if (_input != nullptr) calloc.free(_input);
+  }
+}
+
+// Keep one helper alive for the stream. Spawning an isolate per 20 ms frame
+// would add scheduling work and complicate ownership of the codec pointer.
+Future<OpusBackend> openOpus({required bool encode}) async {
+  final port = ReceivePort();
+  final replies = StreamIterator<dynamic>(port);
+  try {
+    await Isolate.spawn<SendPort>(
+      encode ? _encodeLoop : _decodeLoop,
+      port.sendPort,
+      onExit: port.sendPort,
+      onError: port.sendPort,
+    );
+    if (await replies.moveNext() && replies.current is SendPort) {
+      return _NativeOpus(port, replies, replies.current as SendPort);
+    }
+    throw StateError('Opus startup failed: ${replies.current}');
+  } catch (_) {
+    port.close();
+    rethrow;
+  }
+}
+
+void _encodeLoop(SendPort out) => _opusLoop(out, true);
+void _decodeLoop(SendPort out) => _opusLoop(out, false);
+
+Future<void> _opusLoop(SendPort out, bool encode) async {
+  if (native.telosnex_ffmpeg_abi_version() !=
+      native.TELOSNEX_FFMPEG_ABI_VERSION) {
+    throw StateError('Opus native ABI mismatch');
+  }
+  final state = native.telosnex_ffmpeg_opus_open(encode ? 1 : 0);
+  if (state == nullptr) throw StateError('Cannot allocate Opus codec');
+  final requests = ReceivePort();
+  final memory = calloc<Uint8>(1500 + 5760);
+  final output = memory + 1500;
+  try {
+    out.send(requests.sendPort);
+    await for (final message in requests) {
+      if (message == null) break;
+      final bytes = message as Uint8List;
+      memory.asTypedList(bytes.length).setAll(0, bytes);
+      final size = native.telosnex_ffmpeg_opus_process(
+        state,
+        memory,
+        bytes.length,
+        output,
+        5760,
+      );
+      out.send(size < 0 ? size : Uint8List.fromList(output.asTypedList(size)));
+    }
+  } finally {
+    requests.close();
+    calloc.free(memory);
+    native.telosnex_ffmpeg_opus_release(state.cast());
+  }
+}
+
+final class _NativeOpus implements OpusBackend {
+  _NativeOpus(this._port, this._replies, this._requests);
+  final ReceivePort _port;
+  final StreamIterator<dynamic> _replies;
+  final SendPort _requests;
+
+  @override
+  Future<Uint8List> process(Uint8List input) async {
+    _requests.send(input);
+    if (await _replies.moveNext()) {
+      final reply = _replies.current;
+      if (reply is Uint8List) return reply;
+      if (reply is int) throw FfmpegException(reply, 'Opus packet failed');
+    }
+    _port.close();
+    throw StateError('Opus isolate stopped');
+  }
+
+  @override
+  Future<void> release() async {
+    _requests.send(null);
+    try {
+      await _replies.moveNext(); // onExit, after native cleanup
+    } finally {
+      _port.close();
+      await _replies.cancel();
+    }
   }
 }

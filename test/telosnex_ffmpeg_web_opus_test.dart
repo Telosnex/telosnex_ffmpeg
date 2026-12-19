@@ -1,0 +1,13 @@
+@TestOn('browser')
+library;
+
+import 'package:telosnex_ffmpeg/telosnex_ffmpeg.dart';
+import 'package:test/test.dart';
+import 'support/browser_test_support.dart';
+import 'support/opus_cases.dart';
+
+void main() {
+  setUpAll(() => TelosnexFfmpegWeb.workerUri = servedWorkerUri);
+  tearDownAll(() => TelosnexFfmpegWeb.workerUri = null);
+  opusCases();
+}

@@ -92,3 +92,6 @@ final class _UnsupportedBackend implements FfmpegBackend {
     required bool passthroughIfUnchanged,
   }) => throw const FfmpegException(-5, 'Unsupported platform');
 }
+
+Future<OpusBackend> openOpus({required bool encode}) async =>
+    throw UnsupportedError('Opus needs native FFI or a browser Worker');

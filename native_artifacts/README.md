@@ -20,14 +20,15 @@ release with `dart run kiln:check`.
 - fdk-aac `9896ddc0d08bb3f764f01d5e372bec1c068ad8f5` (Fedora's fdk-aac-free
   2.0.3, branch `stripped5` of
   `https://gitlab.freedesktop.org/wtaymans/fdk-aac-stripped.git`)
-- native/Web build profile `10`
+- libopus `22244de5a79bd1d6d623c32e72bf1954b56235be` (`v1.6.1`)
+- native/Web build profile `11`
 
 The reduced profile contains only libavformat, libavcodec, libavutil,
 libswscale and libswresample functionality needed by the image and audio
 shim. It disables programs, networking, devices, filters, assembly, runtime
 CPU detection, GPL and nonfree components. libaom is decoder-only for AVIF.
 zlib supplies PNG compression. fdk-aac-free is the only AAC decoder; the build
-fails if FFmpeg's own AAC decoders are enabled. All three are statically
+fails if FFmpeg's own AAC decoders are enabled. Profile 11 adds libopus for raw packets. All four are statically
 included. fdk-aac is C++, built without exceptions or RTTI, and needs no C++
 runtime. Profile 10 adds the audio decoders, demuxers and parsers of
 `tool/build_native_artifact.sh`. Profile 9 enables FFmpeg's native animated-WebP

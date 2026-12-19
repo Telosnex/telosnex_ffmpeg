@@ -1,5 +1,5 @@
 /// Builds the telosnex_ffmpeg web runtime: the pinned libaom (AV1 decoder
-/// only), fdk-aac-free and FFmpeg as Wasm libraries, then the shim as one
+/// only), libopus, fdk-aac-free and FFmpeg as Wasm libraries, then the shim as one
 /// Emscripten ES module,
 /// telosnex_ffmpeg_module.mjs and telosnex_ffmpeg_module.wasm in --out.
 ///
@@ -32,6 +32,9 @@ const _exportedFunctions = [
   '_malloc',
   '_free',
   '_telosnex_ffmpeg_abi_version',
+  '_telosnex_ffmpeg_opus_open',
+  '_telosnex_ffmpeg_opus_process',
+  '_telosnex_ffmpeg_opus_release',
   '_telosnex_ffmpeg_build_info',
   '_telosnex_ffmpeg_has_ffmpeg',
   '_telosnex_ffmpeg_probe_image',
@@ -103,9 +106,28 @@ Future<void> main(List<String> args) async {
     await File(path).writeAsString('Emscripten $_emscripten\n');
   }
 
-  await run(['bash', 'tool/fetch_aom.sh']);
-  await run(['bash', 'tool/fetch_ffmpeg.sh']);
-  await run(['bash', 'tool/fetch_fdk_aac.sh']);
+  await run(['bash', 'tool/fetch_native_sources.sh']);
+  final opusBuild = '$work/opus-wasm';
+  await run([
+    'emcmake',
+    'cmake',
+    '-S',
+    '$root/third_party/opus',
+    '-B',
+    opusBuild,
+    '-DCMAKE_BUILD_TYPE=Release',
+    '-DOPUS_DISABLE_INTRINSICS=ON',
+    '-DOPUS_STACK_PROTECTOR=OFF',
+  ]);
+  await run([
+    'cmake',
+    '--build',
+    opusBuild,
+    '--target',
+    'opus',
+    '--parallel',
+    jobs,
+  ]);
 
   // libaom: AV1 decoder only, no threads, no runtime CPU detection.
   final aomSource = '$root/third_party/aom';
@@ -278,6 +300,10 @@ Future<void> main(List<String> args) async {
   await run([
     'emcc',
     '$root/src/telosnex_ffmpeg.c',
+    '$root/src/opus.c',
+    '-I$root/third_party/opus/include',
+    '$opusBuild/libopus.a',
+    '-sSTACK_SIZE=1048576',
     '-I$root/src',
     '-I$ffmpegPrefix/include',
     '-DTELOSNEX_FFMPEG_WITH_FFMPEG=1',

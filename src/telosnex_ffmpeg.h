@@ -334,6 +334,17 @@ TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_audio_decoder_read(
     uint32_t max_frames,
     telosnex_ffmpeg_audio *output);
 
+// One mono 24 kHz stream per handle. Nonzero encode selects the encoder.
+typedef struct telosnex_ffmpeg_opus telosnex_ffmpeg_opus;
+TELOSNEX_FFMPEG_EXPORT telosnex_ffmpeg_opus *telosnex_ffmpeg_opus_open(int32_t encode);
+// Returns bytes written or a negative status. Use aligned PCM16 buffers.
+// Encode: 960 bytes in, capacity >= 1275. Decode: 1..1500 bytes in (0
+// conceals a missing 20 ms packet), capacity >= 5760. Buffers must not alias.
+TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_opus_process(
+    telosnex_ffmpeg_opus *s, const uint8_t *input, uint32_t size,
+    uint8_t *output, uint32_t capacity);
+TELOSNEX_FFMPEG_EXPORT void telosnex_ffmpeg_opus_release(void *handle);
+
 // Frees decoder. NULL is allowed.
 TELOSNEX_FFMPEG_EXPORT void telosnex_ffmpeg_audio_decoder_release(
     telosnex_ffmpeg_audio_decoder *decoder);

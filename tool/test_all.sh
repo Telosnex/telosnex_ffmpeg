@@ -6,6 +6,7 @@ cd "$root"
 
 browser_tests=(
   test/telosnex_ffmpeg_web_bad_worker_test.dart
+  test/telosnex_ffmpeg_web_opus_test.dart
   test/telosnex_ffmpeg_web_test.dart
   test/telosnex_ffmpeg_web_runtime_files_test.dart
   test/telosnex_ffmpeg_web_pool_test.dart

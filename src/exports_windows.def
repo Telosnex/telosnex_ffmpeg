@@ -1,6 +1,9 @@
 LIBRARY telosnex_ffmpeg
 EXPORTS
   telosnex_ffmpeg_abi_version
+  telosnex_ffmpeg_opus_open
+  telosnex_ffmpeg_opus_process
+  telosnex_ffmpeg_opus_release
   telosnex_ffmpeg_build_info
   telosnex_ffmpeg_has_ffmpeg
   telosnex_ffmpeg_probe_image

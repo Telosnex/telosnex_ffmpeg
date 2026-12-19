@@ -1063,3 +1063,46 @@ RgbaImage _rgbaImageFromResult(_DecodeResult result) {
     bytes: result.bytes.toDart,
   );
 }
+
+// Dedicated workers keep 20 ms packets off the image/file job queue. Each
+// owns one codec and its Wasm heap for the stream's lifetime.
+Future<OpusBackend> openOpus({required bool encode}) async {
+  final url = resolveWorkerUrl(_documentBaseUri, TelosnexFfmpegWeb.workerUri);
+  final worker = _WebWorkerBackend(url.toString());
+  try {
+    await worker.initialize();
+    await worker._request(
+      (id) => _WorkerRequest(
+        id: id,
+        operation: encode ? 'opusEncoder' : 'opusDecoder',
+      ),
+    );
+    return _WebOpus(worker);
+  } catch (error) {
+    worker.terminate();
+    if (error is _WorkerFailure) throw error.error;
+    rethrow;
+  }
+}
+
+final class _WebOpus implements OpusBackend {
+  _WebOpus(this._worker);
+  final _WebWorkerBackend _worker;
+
+  @override
+  Future<Uint8List> process(Uint8List input) async {
+    final buffer = _transferableBuffer(input);
+    try {
+      final result = await _worker._request(
+        (id) => _WorkerRequest(id: id, operation: 'opusPacket', bytes: buffer),
+        transfer: buffer,
+      );
+      return _DecodeResult.wrap(result).bytes.toDart;
+    } on _WorkerFailure catch (failure) {
+      throw failure.error;
+    }
+  }
+
+  @override
+  Future<void> release() async => _worker.terminate();
+}

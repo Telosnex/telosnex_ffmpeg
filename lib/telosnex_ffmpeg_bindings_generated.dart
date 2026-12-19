@@ -279,6 +279,34 @@ external int telosnex_ffmpeg_audio_decoder_read(
   ffi.Pointer<telosnex_ffmpeg_audio> output,
 );
 
+@ffi.Native<ffi.Pointer<telosnex_ffmpeg_opus> Function(ffi.Int32)>()
+external ffi.Pointer<telosnex_ffmpeg_opus> telosnex_ffmpeg_opus_open(
+  int encode,
+);
+
+/// Returns bytes written or a negative status. Use aligned PCM16 buffers.
+/// Encode: 960 bytes in, capacity >= 1275. Decode: 1..1500 bytes in (0
+/// conceals a missing 20 ms packet), capacity >= 5760. Buffers must not alias.
+@ffi.Native<
+  ffi.Int32 Function(
+    ffi.Pointer<telosnex_ffmpeg_opus>,
+    ffi.Pointer<ffi.Uint8>,
+    ffi.Uint32,
+    ffi.Pointer<ffi.Uint8>,
+    ffi.Uint32,
+  )
+>()
+external int telosnex_ffmpeg_opus_process(
+  ffi.Pointer<telosnex_ffmpeg_opus> s,
+  ffi.Pointer<ffi.Uint8> input,
+  int size,
+  ffi.Pointer<ffi.Uint8> output,
+  int capacity,
+);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<ffi.Void>)>()
+external void telosnex_ffmpeg_opus_release(ffi.Pointer<ffi.Void> handle);
+
 /// Frees decoder. NULL is allowed.
 @ffi.Native<ffi.Void Function(ffi.Pointer<telosnex_ffmpeg_audio_decoder>)>()
 external void telosnex_ffmpeg_audio_decoder_release(
@@ -680,5 +708,7 @@ final class telosnex_ffmpeg_encoded_image extends ffi.Struct {
   @ffi.Uint32()
   external int format;
 }
+
+final class telosnex_ffmpeg_opus extends ffi.Opaque {}
 
 const int TELOSNEX_FFMPEG_ABI_VERSION = 6;

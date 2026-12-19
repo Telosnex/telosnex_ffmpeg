@@ -20,6 +20,11 @@
       "name": "fdk-aac",
       "git": "https://gitlab.freedesktop.org/wtaymans/fdk-aac-stripped.git",
       "commit": "9896ddc0d08bb3f764f01d5e372bec1c068ad8f5"
+    },
+    {
+      "name": "opus",
+      "git": "https://github.com/xiph/opus.git",
+      "commit": "22244de5a79bd1d6d623c32e72bf1954b56235be"
     }
   ]
 }

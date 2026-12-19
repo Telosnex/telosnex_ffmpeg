@@ -11,6 +11,7 @@ const _expectedSources = {
   'ffmpeg': '74e4393595cf2b5857f0da925c4e0dd74ea306e5',
   'libaom': 'b141d9c45db236335351c8a4b2a14b3ade27c937',
   'zlib': '99623ef7097352da7993ba614161fd6a311e046e',
+  'opus': '22244de5a79bd1d6d623c32e72bf1954b56235be',
   'fdk-aac': '9896ddc0d08bb3f764f01d5e372bec1c068ad8f5',
 };
 
@@ -20,7 +21,7 @@ Future<void> main() async {
   final decoded = jsonDecode(await manifestFile.readAsString());
   if (decoded is! Map<String, Object?> ||
       decoded['schema'] != 1 ||
-      decoded['profile'] != 10) {
+      decoded['profile'] != 11) {
     throw const FormatException('Unsupported artifact manifest/profile');
   }
 

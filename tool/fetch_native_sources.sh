@@ -64,3 +64,4 @@ fetch_at_commit zlib https://github.com/madler/zlib.git \
   "$zlib_commit" "$third_party/zlib"
 fetch_at_commit fdk-aac https://gitlab.freedesktop.org/wtaymans/fdk-aac-stripped.git \
   "$fdk_aac_commit" "$third_party/fdk-aac"
+fetch_at_commit opus https://github.com/xiph/opus.git 22244de5a79bd1d6d623c32e72bf1954b56235be "$third_party/opus"

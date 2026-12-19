@@ -73,15 +73,18 @@ Future<void> _buildFromSource(
   SourceBuild source,
 ) async {
   final hostProblem = _hostProblem(target);
-  if (hostProblem != null) throw UnsupportedError('telosnex_ffmpeg: $hostProblem');
+  if (hostProblem != null) {
+    throw UnsupportedError('telosnex_ffmpeg: $hostProblem');
+  }
 
   final code = input.config.code;
   final packageRoot = input.packageRoot;
   final shared = input.outputDirectoryShared;
-  // FFmpeg, libaom, zlib and fdk-aac: the pinned sources of
+  // FFmpeg, libaom, zlib, libopus and fdk-aac: the pinned sources of
   // native_artifacts/sources.json, fetched once into the kiln cache, or placed
   // there by a packager for a build without network.
   final environment = {
+    'TELOSNEX_FFMPEG_OPUS_SOURCE': (await source.pinnedSource('opus')).path,
     'TELOSNEX_FFMPEG_FFMPEG_SOURCE': (await source.pinnedSource('ffmpeg')).path,
     'TELOSNEX_FFMPEG_AOM_SOURCE': (await source.pinnedSource('aom')).path,
     'TELOSNEX_FFMPEG_ZLIB_SOURCE': (await source.pinnedSource('zlib')).path,
@@ -90,7 +93,9 @@ Future<void> _buildFromSource(
     )).path,
     'TELOSNEX_FFMPEG_BUILD_JOBS': '${Platform.numberOfProcessors}',
     if (target.os == OS.macOS)
-      'TELOSNEX_FFMPEG_MACOS_VERSION': _appleVersion(code.macOS.deploymentVersion),
+      'TELOSNEX_FFMPEG_MACOS_VERSION': _appleVersion(
+        code.macOS.deploymentVersion,
+      ),
     if (target.os == OS.iOS)
       'TELOSNEX_FFMPEG_IOS_VERSION': _appleVersion(code.iOS.deploymentVersion),
     if (target.os == OS.android) ...{

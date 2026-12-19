@@ -13,8 +13,17 @@ import 'web_config.dart';
 /// The API is asynchronous on every platform. Native decoding runs on a helper
 /// isolate; browser decoding runs in a Web Worker. Keeping that distinction
 /// below this class avoids platform-specific call sites. Initialization is
-/// lazy and shared; callers do not acquire or dispose a codec handle.
+/// lazy. Release streaming codecs when their session ends.
 abstract final class TelosnexFfmpeg {
+  /// A stateful 24 kHz mono voice encoder (32 kbit/s, complexity 5).
+  /// Use one per stream and await release when finished.
+  static Future<OpusEncoder> createOpusEncoder() async =>
+      OpusEncoder._(await platform.openOpus(encode: true));
+
+  /// A raw packet decoder with 24 kHz mono output. Not an Ogg reader.
+  static Future<OpusDecoder> createOpusDecoder() async =>
+      OpusDecoder._(await platform.openOpus(encode: false));
+
   static Future<FfmpegBackend>? _backend;
 
   static Future<FfmpegBackend> _getBackend() => _backend ??= _loadBackend();
@@ -489,4 +498,57 @@ final class AudioDecoder {
     _last = result.then((_) {}, onError: (_) {});
     return result;
   }
+}
+
+/// One 20 ms frame of signed PCM16 little endian in, one raw Opus packet out.
+final class OpusEncoder extends _OpusStream {
+  OpusEncoder._(super._backend);
+
+  /// [pcm] must contain 480 mono samples at 24 kHz (960 bytes).
+  Future<Uint8List> encode(Uint8List pcm) async {
+    if (pcm.length != 960) throw ArgumentError('Expected 960 bytes of PCM16');
+    return _process(pcm);
+  }
+}
+
+/// Decodes one stream of raw Opus packets to signed PCM16 little endian.
+final class OpusDecoder extends _OpusStream {
+  OpusDecoder._(super._backend);
+
+  /// Decode one packet without RTP or container headers, up to 120 ms.
+  Future<Uint8List> decode(Uint8List packet) async {
+    if (packet.isEmpty || packet.length > 1500) {
+      throw ArgumentError('Expected 1 to 1500 bytes of Opus');
+    }
+    return _process(packet);
+  }
+
+  /// Synthesize 20 ms of PCM for one missing 20 ms packet.
+  Future<Uint8List> concealLoss() => _process(Uint8List(0));
+}
+
+abstract base class _OpusStream {
+  _OpusStream(this._backend) {
+    _finalizer.attach(this, _backend, detach: this);
+  }
+  static final _finalizer = Finalizer<OpusBackend>(
+    (backend) => backend.release().ignore(),
+  );
+  final OpusBackend _backend;
+  Future<void> _tail = Future.value();
+  Future<void>? _release;
+
+  Future<Uint8List> _process(Uint8List input) async {
+    if (_release != null) throw StateError('Opus stream released');
+    final copy = Uint8List.fromList(input);
+    final pending = _tail.then((_) => _backend.process(copy));
+    _tail = pending.then<void>((_) {}, onError: (Object _) {});
+    return pending;
+  }
+
+  /// Drain pending operations and free the codec. Safe to call more than once.
+  Future<void> release() => _release ??= _tail.then((_) {
+    _finalizer.detach(this);
+    return _backend.release();
+  });
 }
