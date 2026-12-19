@@ -383,10 +383,14 @@ if [[ ! -f "$aom_build/.telosnex_ffmpeg_complete" ]]; then
   touch "$aom_build/.telosnex_ffmpeg_complete"
 fi
 
+# libopus ARM CPU detection does not support llvm-mingw on Windows.
+opus_portable=OFF
+if [[ "$target" == windows-arm64 ]]; then opus_portable=ON; fi
 opus_build="$build_root/opus"
 cmake -S "$opus_source" -B "$opus_build" \
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
   -DCMAKE_C_COMPILER="$cc" -DCMAKE_C_FLAGS="$common_cflags" \
+  -DOPUS_DISABLE_INTRINSICS="$opus_portable" \
   -DOPUS_BUILD_SHARED_LIBRARY=OFF -DOPUS_BUILD_TESTING=OFF \
   "${cmake_platform_args[@]}"
 cmake --build "$opus_build" --target opus --parallel "$jobs"
