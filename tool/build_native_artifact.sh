@@ -234,7 +234,9 @@ case "$target" in
       -Wl,--enable-auto-image-base -Wl,--no-insert-timestamp
     )
     verification_tool="${OBJDUMP:-x86_64-w64-mingw32-objdump}"
-    system_libraries=(-lm -lbcrypt)
+    # libopus needs MinGW stack and fortified memory checks. Resolve them
+    # statically so the DLL does not require a separately shipped runtime.
+    system_libraries=(-lm -lbcrypt -Wl,-Bstatic -lssp -Wl,-Bdynamic)
     ;;
   windows-arm64)
     os=windows
@@ -263,7 +265,9 @@ case "$target" in
     output_name=telosnex_ffmpeg.dll
     shared_flags=(-shared -Wl,--no-insert-timestamp)
     verification_tool="${READOBJ:-llvm-readobj}"
-    system_libraries=(-lm -lbcrypt)
+    # libopus needs MinGW stack and fortified memory checks. Resolve them
+    # statically so the DLL does not require a separately shipped runtime.
+    system_libraries=(-lm -lbcrypt -Wl,-Bstatic -lssp -Wl,-Bdynamic)
     ;;
   linux-arm64|linux-x64)
     os=linux
@@ -546,11 +550,11 @@ case "$os" in
           echo 'Unexpected PE machine: expected IMAGE_FILE_MACHINE_ARM64.' >&2; exit 1;
         }
       if "$verification_tool" --coff-imports "$artifact" | grep -Ei \
-        'Name:.*(avcodec|avformat|avutil|swscale|swresample|fdk|opus|aom|zlib|libgcc|libc\+\+|libunwind|winpthread)'; then
+        'Name:.*(avcodec|avformat|avutil|swscale|swresample|fdk|opus|aom|zlib|libgcc|libssp|libc\+\+|libunwind|winpthread)'; then
         echo 'Artifact unexpectedly has a bundled-library/runtime dependency.' >&2; exit 1;
       fi
     elif "$verification_tool" -p "$artifact" | grep -Ei \
-      'DLL Name:.*(avcodec|avformat|avutil|swscale|swresample|fdk|opus|aom|zlib|libgcc|libstdc|winpthread)'; then
+      'DLL Name:.*(avcodec|avformat|avutil|swscale|swresample|fdk|opus|aom|zlib|libgcc|libssp|libstdc|winpthread)'; then
       echo 'Artifact unexpectedly has a bundled-library/runtime dependency.' >&2; exit 1;
     fi
     ;;
