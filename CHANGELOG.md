@@ -1,3 +1,8 @@
+## 1.2.0
+
+- `TelosnexFfmpeg.createOpusEncoder()` and `createOpusDecoder()` stream raw Opus voice packets on native and web. The encoder accepts 20 ms of 24 kHz mono PCM16. The decoder also supports packet loss concealment. Call `release()` on each stream when finished.
+- Build profile 11 adds libopus 1.6.1. Update the web runtime files with the package.
+
 ## 1.1.2
 
 - On web, image operations and one-shot audio decodes can run between reads of an open audio decoder. A slow upload no longer blocks those jobs when every worker has a decoder. Each worker still holds at most one streaming decoder. Call `release()` to free its slot.
