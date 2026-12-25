@@ -152,4 +152,37 @@ void main() {
     expect(audio.truncated, isTrue);
     expect(audio.duration, const Duration(seconds: 2));
   });
+
+  test('openSeekableAudio reads any part, with every pool slot held', () async {
+    final bytes = await _fetchFixture('speech_mp3.mp3');
+    final held = [
+      for (var i = 0; i < TelosnexFfmpegWeb.workerCount; i++)
+        await TelosnexFfmpeg.openAudio(bytes),
+    ];
+    final decoder = await TelosnexFfmpeg.openSeekableAudio(bytes);
+    final frameBytes = decoder.channels * 2;
+    final whole = (await decoder.read(0, decoder.frames)).bytes;
+    expect(whole.length, decoder.frames * frameBytes);
+    for (final frame in [100000, 7, 54321, decoder.frames - 100]) {
+      final piece = (await decoder.read(frame, 100)).bytes;
+      expect(
+        piece,
+        Uint8List.sublistView(
+          whole,
+          frame * frameBytes,
+          (frame + 100) * frameBytes,
+        ),
+      );
+    }
+    await decoder.release();
+    await expectLater(
+      TelosnexFfmpeg.openSeekableAudio(
+        await _fetchFixture('speech_flac_mono.flac'),
+      ),
+      throwsA(isA<FfmpegException>().having((e) => e.status, 'status', -5)),
+    );
+    for (final decoder in held) {
+      await decoder.release();
+    }
+  });
 }
