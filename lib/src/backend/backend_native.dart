@@ -551,6 +551,7 @@ Future<SeekableAudioBackend> openSeekableAudio(
   int sampleRate,
   int channels,
 ) async {
+  await loadBackend(); // checks the ABI version
   // The decoder reads the input until it is released.
   final input = calloc<Uint8>(encoded.length);
   input.asTypedList(encoded.length).setAll(0, encoded);

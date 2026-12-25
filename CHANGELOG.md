@@ -1,6 +1,6 @@
 ## 1.4.0
 
-- `TelosnexFfmpeg.openSeekableAudio` opens an MP3 file and reads PCM from any position, for a player. The file stays compressed in memory. A read returns the same samples as a decode from the start. In a browser, each decoder runs in a Worker of its own.
+- `TelosnexFfmpeg.openSeekableAudio` opens an MP3 file and reads PCM from any position, for a player. The file stays compressed in memory. A read returns the same samples as a decode from the start. In a browser, these decoders share one Worker outside the pool.
 - C ABI 8: `telosnex_ffmpeg_audio_decoder_open_seekable`, `telosnex_ffmpeg_audio_decoder_seek` and `telosnex_ffmpeg_seekable_info`. Update the web runtime files with the package.
 
 ## 1.3.0

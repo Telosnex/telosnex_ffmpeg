@@ -409,8 +409,8 @@ abstract final class TelosnexFfmpeg {
   /// near a corrupt part of the file.
   ///
   /// The PCM has the source's rate and channels unless [sampleRate] or
-  /// [channels] is given. In a browser, the decoder runs in a Worker of its
-  /// own and takes no slot of [TelosnexFfmpegWeb.workerCount].
+  /// [channels] is given. In a browser, these decoders share a Worker outside
+  /// the pool and take no slot of [TelosnexFfmpegWeb.workerCount].
   ///
   /// Throws [FfmpegException] with status -5 for audio that is not an MP3
   /// file.
@@ -422,7 +422,6 @@ abstract final class TelosnexFfmpeg {
     _validateEncodedBytes(bytes);
     _validateAudioFormat(sampleRate ?? 48000, channels ?? 2);
     final snapshot = platform.snapshotBytes(bytes);
-    await _getBackend();
     return SeekableAudioDecoder._(
       await platform.openSeekableAudio(
         snapshot,

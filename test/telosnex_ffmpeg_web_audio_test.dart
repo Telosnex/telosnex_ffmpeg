@@ -185,4 +185,31 @@ void main() {
       await decoder.release();
     }
   });
+
+  test('seekable decoders share a Worker', () async {
+    final bytes = await _fetchFixture('speech_mp3.mp3');
+    final decoders = await Future.wait([
+      for (var i = 0; i < 3; i++) TelosnexFfmpeg.openSeekableAudio(bytes),
+    ]);
+    final reference = (await decoders.first.read(5000, 2000)).bytes;
+    final reads = await Future.wait([
+      for (final decoder in decoders) decoder.read(5000, 2000),
+    ]);
+    for (final read in reads) {
+      expect(read.bytes, reference);
+    }
+    // A refused file and a release leave the others open.
+    await expectLater(
+      TelosnexFfmpeg.openSeekableAudio(Uint8List.fromList([1, 2, 3, 4])),
+      throwsA(isA<FfmpegException>()),
+    );
+    await decoders.first.release();
+    expect((await decoders.last.read(5000, 2000)).bytes, reference);
+    for (final decoder in decoders) {
+      await decoder.release();
+    }
+    final again = await TelosnexFfmpeg.openSeekableAudio(bytes);
+    expect((await again.read(5000, 2000)).bytes, reference);
+    await again.release();
+  });
 }

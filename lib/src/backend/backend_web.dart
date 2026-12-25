@@ -1111,48 +1111,127 @@ Future<OpusBackend> openOpus({required bool encode}) async {
   }
 }
 
-// A player keeps its decoder open as long as the clip. A Worker of its own
-// keeps it from taking a decoder slot of the pool.
+// A player keeps its decoder open as long as the clip. The players share one
+// Worker outside the pool, so they take no decoder slot from other jobs. A
+// new Worker compiles the Wasm module, so it stays for a while after the last
+// decoder.
 Future<SeekableAudioBackend> openSeekableAudio(
   Uint8List encoded,
   int sampleRate,
   int channels,
-) async {
-  final url = resolveWorkerUrl(_documentBaseUri, TelosnexFfmpegWeb.workerUri);
-  final worker = _WebWorkerBackend(url.toString());
-  try {
-    await worker.initialize();
-    final buffer = _transferableBuffer(encoded);
-    final result = _OpenSeekableResult.wrap(
-      await worker._request(
-        (id) => _WorkerRequest(
-          id: id,
-          operation: 'openSeekableAudio',
-          encoded: buffer,
-          sampleRate: sampleRate,
-          channels: channels,
-        ),
-        transfer: buffer,
+) => (_PlaybackWorker.current ??= _PlaybackWorker()).open(
+  encoded,
+  sampleRate,
+  channels,
+);
+
+final class _PlaybackWorker {
+  _PlaybackWorker()
+    : _worker = _WebWorkerBackend(
+        resolveWorkerUrl(
+          _documentBaseUri,
+          TelosnexFfmpegWeb.workerUri,
+        ).toString(),
+      ) {
+    _worker.onIdleFailure = (_, _) => _retire();
+    _last = _worker.initialize().then<void>((_) {});
+    _last.ignore();
+  }
+
+  static _PlaybackWorker? current;
+  static const _idleTime = Duration(seconds: 60);
+
+  final _WebWorkerBackend _worker;
+  // Fails when the Worker did not start. Later calls then fail too.
+  late Future<void> _last;
+  int _users = 0;
+  Timer? _idle;
+
+  /// Runs [call] after the calls before it. The Worker takes one at a time.
+  Future<T> _run<T>(Future<T> Function(_WebWorkerBackend worker) call) async {
+    final before = _last;
+    final done = Completer<void>();
+    _last = before.then((_) => done.future);
+    _last.ignore();
+    try {
+      await before;
+      return await call(_worker);
+    } on _WorkerFailure catch (failure) {
+      _retire();
+      throw failure.error;
+    } on Object {
+      if (_worker._terminated) _retire();
+      rethrow;
+    } finally {
+      done.complete();
+    }
+  }
+
+  Future<SeekableAudioBackend> open(
+    Uint8List encoded,
+    int sampleRate,
+    int channels,
+  ) async {
+    _users++;
+    _idle?.cancel();
+    try {
+      final opened = await _run((worker) async {
+        final buffer = _transferableBuffer(encoded);
+        return _OpenSeekableResult.wrap(
+          await worker._request(
+            (id) => _WorkerRequest(
+              id: id,
+              operation: 'openSeekableAudio',
+              encoded: buffer,
+              sampleRate: sampleRate,
+              channels: channels,
+            ),
+            transfer: buffer,
+          ),
+        );
+      });
+      return _WebSeekableAudio(this, opened);
+    } on Object {
+      _leave();
+      rethrow;
+    }
+  }
+
+  void close(int handle) {
+    _run<void>(
+      (worker) => worker._request(
+        (id) =>
+            _WorkerRequest(id: id, operation: 'releaseAudio', handle: handle),
       ),
-    );
-    return _WebSeekableAudio(worker, result);
-  } catch (error) {
-    worker.terminate();
-    if (error is _WorkerFailure) throw error.error;
-    rethrow;
+    ).ignore();
+    _leave();
+  }
+
+  void _leave() {
+    if (--_users > 0) return;
+    _idle = Timer(_idleTime, _retire);
+  }
+
+  /// The next open starts a new Worker. This also frees the Wasm memory, which
+  /// never shrinks.
+  void _retire() {
+    _idle?.cancel();
+    if (identical(current, this)) current = null;
+    _worker.terminate(_kDecoderLost);
   }
 }
 
 final class _WebSeekableAudio implements SeekableAudioBackend {
-  _WebSeekableAudio(this._worker, _OpenSeekableResult opened)
+  _WebSeekableAudio(this._owner, _OpenSeekableResult opened)
     : _handle = opened.handle,
       codec = opened.codec,
       sampleRate = opened.sampleRate,
       channels = opened.channels,
       frames = opened.frames;
 
-  final _WebWorkerBackend _worker;
+  final _PlaybackWorker _owner;
   final int _handle;
+  bool _released = false;
 
   @override
   final int codec;
@@ -1164,35 +1243,36 @@ final class _WebSeekableAudio implements SeekableAudioBackend {
   final int frames;
 
   @override
-  Future<PcmAudio> read(int frame, int maxFrames) async {
-    try {
-      final result = _AudioResult.wrap(
-        await _worker._request(
-          (id) => _WorkerRequest(
-            id: id,
-            operation: 'readAudio',
-            handle: _handle,
-            maxFrames: maxFrames,
-            frame: frame,
+  Future<PcmAudio> read(int frame, int maxFrames) =>
+      _owner._run((worker) async {
+        final result = _AudioResult.wrap(
+          await worker._request(
+            (id) => _WorkerRequest(
+              id: id,
+              operation: 'readAudio',
+              handle: _handle,
+              maxFrames: maxFrames,
+              frame: frame,
+            ),
           ),
-        ),
-      );
-      return PcmAudio(
-        bytes: result.bytes.toDart,
-        sampleRate: result.sampleRate,
-        channels: result.channels,
-        codec: AudioCodec.fromWireValue(result.codec),
-        sourceSampleRate: result.sourceSampleRate,
-        sourceChannels: result.sourceChannels,
-        truncated: false,
-      );
-    } on _WorkerFailure catch (failure) {
-      throw failure.error;
-    }
-  }
+        );
+        return PcmAudio(
+          bytes: result.bytes.toDart,
+          sampleRate: result.sampleRate,
+          channels: result.channels,
+          codec: AudioCodec.fromWireValue(result.codec),
+          sourceSampleRate: result.sourceSampleRate,
+          sourceChannels: result.sourceChannels,
+          truncated: false,
+        );
+      });
 
   @override
-  void release() => _worker.terminate();
+  void release() {
+    if (_released) return;
+    _released = true;
+    _owner.close(_handle);
+  }
 }
 
 final class _WebOpus implements OpusBackend {
