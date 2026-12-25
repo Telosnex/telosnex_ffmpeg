@@ -466,7 +466,8 @@ enum telosnex_ffmpeg_orientation {
   };
 }
 
-/// Resampling filter of telosnex_ffmpeg_scale_rgba.
+/// Resampling filter of telosnex_ffmpeg_scale_rgba and
+/// telosnex_ffmpeg_transcode_image.
 enum telosnex_ffmpeg_scale_filter {
   /// Averages the source pixels each output pixel covers. Good for large
   /// reductions; softer than Lanczos.
@@ -649,6 +650,24 @@ final class telosnex_ffmpeg_transcode_options extends ffi.Struct {
 
   @ffi.Uint32()
   external int passthrough_if_unchanged;
+
+  /// A telosnex_ffmpeg_scale_filter for the fit within max_width and
+  /// max_height.
+  @ffi.Uint32()
+  external int scale_filter;
+
+  /// Nonzero composites the pixels onto background_argb before scaling, which
+  /// makes them opaque. The alpha byte of background_argb is ignored.
+  @ffi.Uint32()
+  external int flatten;
+
+  @ffi.Uint32()
+  external int background_argb;
+
+  /// Nonzero scales to exactly max_width by max_height, which must be positive,
+  /// instead of fitting within them.
+  @ffi.Uint32()
+  external int exact_size;
 }
 
 /// Owned output of telosnex_ffmpeg_decode_audio_pcm16: interleaved signed
@@ -711,4 +730,4 @@ final class telosnex_ffmpeg_encoded_image extends ffi.Struct {
 
 final class telosnex_ffmpeg_opus extends ffi.Opaque {}
 
-const int TELOSNEX_FFMPEG_ABI_VERSION = 6;
+const int TELOSNEX_FFMPEG_ABI_VERSION = 7;

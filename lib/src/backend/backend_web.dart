@@ -12,7 +12,7 @@ export 'backend_stub.dart' show openAudioFile;
 
 /// Must match `TELOSNEX_FFMPEG_ABI_VERSION` in `src/telosnex_ffmpeg.h` and
 /// `ABI_VERSION` in `lib/web/telosnex_ffmpeg_loader.mjs`.
-const _abiVersion = 6;
+const _abiVersion = 7;
 
 /// Must match `TELOSNEX_FFMPEG_PIXEL_FORMAT_RGBA8888` in `src/telosnex_ffmpeg.h`.
 const _pixelFormatRgba8888 = 1;
@@ -206,6 +206,9 @@ final class _WebPoolBackend implements FfmpegBackend {
     required ImageCrop? crop,
     required ImageFillRect? fill,
     required bool passthroughIfUnchanged,
+    required ScaleFilter filter,
+    required int? backgroundColor,
+    required bool exactSize,
   }) {
     return _enqueue(
       (worker) => worker.transcodeImage(
@@ -217,6 +220,9 @@ final class _WebPoolBackend implements FfmpegBackend {
         crop: crop,
         fill: fill,
         passthroughIfUnchanged: passthroughIfUnchanged,
+        filter: filter,
+        backgroundColor: backgroundColor,
+        exactSize: exactSize,
       ),
     );
   }
@@ -648,6 +654,9 @@ final class _WebWorkerBackend implements FfmpegBackend {
     required ImageCrop? crop,
     required ImageFillRect? fill,
     required bool passthroughIfUnchanged,
+    required ScaleFilter filter,
+    required int? backgroundColor,
+    required bool exactSize,
   }) async {
     final buffer = _transferableBuffer(encoded);
     final result = _TranscodeResult.wrap(
@@ -687,6 +696,10 @@ final class _WebWorkerBackend implements FfmpegBackend {
               PngImageOutput() => output.compressionLevel,
             },
             passthroughIfUnchanged: passthroughIfUnchanged,
+            scaleFilter: filter.wireValue,
+            flatten: backgroundColor != null,
+            backgroundColor: backgroundColor ?? 0,
+            exactSize: exactSize,
           ),
         ),
         transfer: buffer,
@@ -892,6 +905,10 @@ extension type _TranscodeOptions._(JSObject _) implements JSObject {
     int jpegBackgroundColor,
     int pngCompressionLevel,
     bool passthroughIfUnchanged,
+    int scaleFilter,
+    bool flatten,
+    int backgroundColor,
+    bool exactSize,
   });
 }
 

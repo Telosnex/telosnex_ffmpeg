@@ -144,6 +144,9 @@ final class _NativeBackend implements FfmpegBackend {
     required ImageCrop? crop,
     required ImageFillRect? fill,
     required bool passthroughIfUnchanged,
+    required ScaleFilter filter,
+    required int? backgroundColor,
+    required bool exactSize,
   }) => Isolate.run(
     () => _transcodeOnHelperIsolate(
       encoded,
@@ -154,6 +157,9 @@ final class _NativeBackend implements FfmpegBackend {
       crop,
       fill,
       passthroughIfUnchanged,
+      filter,
+      backgroundColor,
+      exactSize,
     ),
   );
 }
@@ -284,6 +290,9 @@ EncodedImage _transcodeOnHelperIsolate(
   ImageCrop? crop,
   ImageFillRect? fill,
   bool passthroughIfUnchanged,
+  ScaleFilter filter,
+  int? backgroundColor,
+  bool exactSize,
 ) {
   final input = calloc<Uint8>(encoded.length);
   final options = calloc<native.telosnex_ffmpeg_transcode_options>();
@@ -309,7 +318,11 @@ EncodedImage _transcodeOnHelperIsolate(
       ..jpeg_chroma = JpegChroma.yuv420.wireValue
       ..jpeg_background_argb = 0xffffffff
       ..png_compression_level = 6
-      ..passthrough_if_unchanged = passthroughIfUnchanged ? 1 : 0;
+      ..passthrough_if_unchanged = passthroughIfUnchanged ? 1 : 0
+      ..scale_filter = filter.wireValue
+      ..flatten = backgroundColor == null ? 0 : 1
+      ..background_argb = backgroundColor ?? 0
+      ..exact_size = exactSize ? 1 : 0;
     switch (outputSettings) {
       case JpegImageOutput():
         settings

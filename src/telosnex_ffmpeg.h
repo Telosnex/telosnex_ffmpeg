@@ -16,7 +16,7 @@ extern "C" {
 
 // Increment only when the C ABI changes incompatibly. Dart rejects a native or
 // Wasm module with a different version before making any other calls.
-#define TELOSNEX_FFMPEG_ABI_VERSION 6u
+#define TELOSNEX_FFMPEG_ABI_VERSION 7u
 
 typedef enum telosnex_ffmpeg_status {
   TELOSNEX_FFMPEG_OK = 0,
@@ -69,7 +69,8 @@ typedef enum telosnex_ffmpeg_orientation {
   TELOSNEX_FFMPEG_ORIENTATION_ROTATE_270 = 8
 } telosnex_ffmpeg_orientation;
 
-// Resampling filter of telosnex_ffmpeg_scale_rgba.
+// Resampling filter of telosnex_ffmpeg_scale_rgba and
+// telosnex_ffmpeg_transcode_image.
 typedef enum telosnex_ffmpeg_scale_filter {
   // Averages the source pixels each output pixel covers. Good for large
   // reductions; softer than Lanczos.
@@ -148,6 +149,16 @@ typedef struct telosnex_ffmpeg_transcode_options {
   uint32_t jpeg_background_argb;
   uint32_t png_compression_level;
   uint32_t passthrough_if_unchanged;
+  // A telosnex_ffmpeg_scale_filter for the fit within max_width and
+  // max_height.
+  uint32_t scale_filter;
+  // Nonzero composites the pixels onto background_argb before scaling, which
+  // makes them opaque. The alpha byte of background_argb is ignored.
+  uint32_t flatten;
+  uint32_t background_argb;
+  // Nonzero scales to exactly max_width by max_height, which must be positive,
+  // instead of fitting within them.
+  uint32_t exact_size;
 } telosnex_ffmpeg_transcode_options;
 
 // Owned output of telosnex_ffmpeg_decode_audio_pcm16: interleaved signed

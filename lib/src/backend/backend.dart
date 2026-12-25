@@ -60,6 +60,9 @@ abstract interface class FfmpegBackend {
     required ImageCrop? crop,
     required ImageFillRect? fill,
     required bool passthroughIfUnchanged,
+    required ScaleFilter filter,
+    required int? backgroundColor,
+    required bool exactSize,
   });
 }
 

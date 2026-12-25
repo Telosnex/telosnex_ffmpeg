@@ -174,6 +174,12 @@ abstract final class TelosnexFfmpeg {
   /// Decodes the first frame, optionally applies EXIF orientation, crops in
   /// post-orientation coordinates, performs fit-within scaling, and encodes—all
   /// within one native/Wasm call so RGBA pixels do not cross into Dart.
+  ///
+  /// [filter] is the resampling filter of the fit-within scaling. With a
+  /// [backgroundColor] (`0xAARRGGBB`, its alpha byte is ignored), composites
+  /// the pixels onto that color before scaling, so the output is opaque.
+  /// [exactSize] scales to exactly [maxWidth] by [maxHeight], both positive,
+  /// instead of fitting within them.
   static Future<EncodedImage> transcodeImage(
     Uint8List bytes, {
     required ImageOutput output,
@@ -182,6 +188,9 @@ abstract final class TelosnexFfmpeg {
     bool applyOrientation = true,
     ImageCrop? crop,
     bool passthroughIfUnchanged = false,
+    ScaleFilter filter = ScaleFilter.area,
+    int? backgroundColor,
+    bool exactSize = false,
   }) async {
     _validateEncodedBytes(bytes);
     if (maxWidth < 0) throw ArgumentError.value(maxWidth, 'maxWidth');
@@ -189,6 +198,12 @@ abstract final class TelosnexFfmpeg {
     _validateUint32(maxWidth, 'maxWidth');
     _validateUint32(maxHeight, 'maxHeight');
     if (crop != null) _validateCrop(crop);
+    if (exactSize && (maxWidth == 0 || maxHeight == 0)) {
+      throw ArgumentError('exactSize needs a positive maxWidth and maxHeight');
+    }
+    if (backgroundColor != null) {
+      _validateUint32(backgroundColor, 'backgroundColor');
+    }
     _validateOutput(output);
     final snapshot = platform.snapshotBytes(bytes);
     return (await _getBackend()).transcodeImage(
@@ -200,6 +215,9 @@ abstract final class TelosnexFfmpeg {
       crop: crop,
       fill: null,
       passthroughIfUnchanged: passthroughIfUnchanged,
+      filter: filter,
+      backgroundColor: backgroundColor,
+      exactSize: exactSize,
     );
   }
 
@@ -227,6 +245,9 @@ abstract final class TelosnexFfmpeg {
       crop: null,
       fill: rectangle,
       passthroughIfUnchanged: false,
+      filter: ScaleFilter.area,
+      backgroundColor: null,
+      exactSize: false,
     );
   }
 

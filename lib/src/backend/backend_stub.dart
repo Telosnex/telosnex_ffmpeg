@@ -90,6 +90,9 @@ final class _UnsupportedBackend implements FfmpegBackend {
     required ImageCrop? crop,
     required ImageFillRect? fill,
     required bool passthroughIfUnchanged,
+    required ScaleFilter filter,
+    required int? backgroundColor,
+    required bool exactSize,
   }) => throw const FfmpegException(-5, 'Unsupported platform');
 }
 

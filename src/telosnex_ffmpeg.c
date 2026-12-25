@@ -1705,19 +1705,53 @@ static int32_t telosnex_ffmpeg_fill_rgba(telosnex_ffmpeg_image *image, uint32_t 
   return TELOSNEX_FFMPEG_OK;
 }
 
+// Straight-alpha composition onto an opaque color, rounded to the nearest byte.
+static void telosnex_ffmpeg_flatten_rgba(telosnex_ffmpeg_image *image,
+                                         uint32_t color_argb) {
+  const uint32_t color[3] = {(color_argb >> 16) & 0xffu,
+                             (color_argb >> 8) & 0xffu, color_argb & 0xffu};
+  for (uint32_t row = 0; row < image->height; row++) {
+    uint8_t *pixel = image->data + (size_t)row * image->stride;
+    for (uint32_t x = 0; x < image->width; x++, pixel += 4) {
+      const uint32_t alpha = pixel[3];
+      if (alpha == 255) continue;
+      for (int channel = 0; channel < 3; channel++) {
+        pixel[channel] = (uint8_t)((pixel[channel] * alpha +
+                                    color[channel] * (255u - alpha) + 127u) /
+                                   255u);
+      }
+      pixel[3] = 255;
+    }
+  }
+}
+
+static int telosnex_ffmpeg_scale_flags(uint32_t filter) {
+  static const int filters[] = {SWS_AREA, SWS_BILINEAR, SWS_BICUBIC,
+                                SWS_LANCZOS};
+  // Full-resolution chroma and accurate rounding: without them swscale
+  // halves the horizontal color resolution of packed RGB while it scales.
+  return filters[filter] | SWS_ACCURATE_RND | SWS_FULL_CHR_H_INP |
+         SWS_FULL_CHR_H_INT;
+}
+
 static int32_t telosnex_ffmpeg_fit_rgba(telosnex_ffmpeg_image *image,
                                     uint32_t max_width,
-                                    uint32_t max_height) {
+                                    uint32_t max_height, uint32_t filter,
+                                    int exact) {
   uint32_t width = image->width;
   uint32_t height = image->height;
   uint64_t width_limit = max_width == 0 ? UINT32_MAX : max_width;
   uint64_t height_limit = max_height == 0 ? UINT32_MAX : max_height;
-  if ((uint64_t)width <= width_limit && (uint64_t)height <= height_limit) {
+  if (exact ? width == max_width && height == max_height
+            : width <= width_limit && height <= height_limit) {
     return TELOSNEX_FFMPEG_OK;
   }
   uint32_t destination_width;
   uint32_t destination_height;
-  if (width_limit * height <= height_limit * width) {
+  if (exact) {
+    destination_width = max_width;
+    destination_height = max_height;
+  } else if (width_limit * height <= height_limit * width) {
     destination_width = (uint32_t)width_limit;
     destination_height =
         (uint32_t)(((uint64_t)height * destination_width) / width);
@@ -1738,9 +1772,13 @@ static int32_t telosnex_ffmpeg_fit_rgba(telosnex_ffmpeg_image *image,
   int destination_linesize[4] = {(int)destination_width * 4, 0, 0, 0};
   const uint8_t *source_data[4] = {image->data, NULL, NULL, NULL};
   int source_linesize[4] = {(int)image->stride, 0, 0, 0};
+  // The area filter keeps its original flags, so its output does not change.
+  int flags = filter == TELOSNEX_FFMPEG_SCALE_FILTER_AREA
+                  ? SWS_AREA
+                  : telosnex_ffmpeg_scale_flags(filter);
   struct SwsContext *context = sws_getContext(
       (int)width, (int)height, AV_PIX_FMT_RGBA, (int)destination_width,
-      (int)destination_height, AV_PIX_FMT_RGBA, SWS_AREA, NULL, NULL, NULL);
+      (int)destination_height, AV_PIX_FMT_RGBA, flags, NULL, NULL, NULL);
   if (context == NULL ||
       sws_scale(context, source_data, source_linesize, 0, (int)height,
                 destination_data, destination_linesize) !=
@@ -1777,7 +1815,12 @@ TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_transcode_image(
       ((options->fill_width == 0) != (options->fill_height == 0)) ||
       options->jpeg_quality < 1 || options->jpeg_quality > 100 ||
       options->jpeg_chroma > TELOSNEX_FFMPEG_JPEG_CHROMA_444 ||
-      options->png_compression_level > 9) {
+      options->png_compression_level > 9 ||
+      options->scale_filter > TELOSNEX_FFMPEG_SCALE_FILTER_LANCZOS ||
+      options->flatten > 1 || options->exact_size > 1 ||
+      (options->exact_size &&
+       (options->max_width == 0 || options->max_height == 0 ||
+        (uint64_t)options->max_width * options->max_height > 100000000u))) {
     return TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT;
   }
 #if defined(TELOSNEX_FFMPEG_WITH_FFMPEG)
@@ -1797,13 +1840,18 @@ TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_transcode_image(
   int no_crop = options->crop_width == 0;
   int no_fill = options->fill_width == 0;
   int no_resize =
-      (options->max_width == 0 || source_width <= options->max_width) &&
-      (options->max_height == 0 || source_height <= options->max_height);
+      options->exact_size
+          ? source_width == options->max_width &&
+                source_height == options->max_height
+          : (options->max_width == 0 || source_width <= options->max_width) &&
+                (options->max_height == 0 ||
+                 source_height <= options->max_height);
   int orientation_unchanged =
       !options->apply_orientation ||
       info.orientation == TELOSNEX_FFMPEG_ORIENTATION_NORMAL;
   if (options->passthrough_if_unchanged && no_crop && no_fill && no_resize &&
-      orientation_unchanged && info.format == options->output_format) {
+      orientation_unchanged && (!options->flatten || info.has_alpha == 0) &&
+      info.format == options->output_format) {
     uint8_t *copy = (uint8_t *)malloc(input_length);
     if (copy == NULL) {
       status = TELOSNEX_FFMPEG_ERROR_OUT_OF_MEMORY;
@@ -1833,8 +1881,12 @@ TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_transcode_image(
       &decoded, options->crop_x, options->crop_y, options->crop_width,
       options->crop_height);
   if (status != TELOSNEX_FFMPEG_OK) goto cleanup;
+  if (options->flatten) {
+    telosnex_ffmpeg_flatten_rgba(&decoded, options->background_argb);
+  }
   status = telosnex_ffmpeg_fit_rgba(&decoded, options->max_width,
-                                options->max_height);
+                                options->max_height, options->scale_filter,
+                                (int)options->exact_size);
   if (status != TELOSNEX_FFMPEG_OK) goto cleanup;
 
   if (options->output_format == TELOSNEX_FFMPEG_IMAGE_FORMAT_JPEG) {
@@ -1909,12 +1961,7 @@ TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_scale_rgba(
              origin + (size_t)row * stride, output_stride);
     }
   } else {
-    static const int filters[] = {SWS_AREA, SWS_BILINEAR, SWS_BICUBIC,
-                                  SWS_LANCZOS};
-    // Full-resolution chroma and accurate rounding: without them swscale
-    // halves the horizontal color resolution of packed RGB while it scales.
-    int flags = filters[filter] | SWS_ACCURATE_RND | SWS_FULL_CHR_H_INP |
-                SWS_FULL_CHR_H_INT;
+    int flags = telosnex_ffmpeg_scale_flags(filter);
     struct SwsContext *context = sws_getContext(
         (int)crop_width, (int)crop_height, AV_PIX_FMT_RGBA, (int)output_width,
         (int)output_height, AV_PIX_FMT_RGBA, flags, NULL, NULL, NULL);

@@ -494,12 +494,15 @@ int main(int argc, char **argv) {
 
   for (int iteration = 0; iteration < option_cases; iteration++) {
     options = png_options();
-    switch (iteration % 6) {
+    switch (iteration % 9) {
       case 0: options.output_format = TELOSNEX_FFMPEG_IMAGE_FORMAT_UNKNOWN; break;
       case 1: options.apply_orientation = 2; break;
       case 2: options.crop_width = 1; break;
       case 3: options.jpeg_quality = 0; break;
       case 4: options.jpeg_chroma = 2; break;
+      case 5: options.scale_filter = 4; break;
+      case 6: options.flatten = 2; break;
+      case 7: options.exact_size = 1; break;
       default: options.png_compression_level = 10; break;
     }
     memset(&transcoded, 0xa5, sizeof(transcoded));

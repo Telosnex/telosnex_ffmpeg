@@ -1,3 +1,8 @@
+## 1.3.0
+
+- `TelosnexFfmpeg.transcodeImage` takes a `filter` for its scaling and a `backgroundColor` to composite the pixels onto before scaling. `exactSize` scales to exactly `maxWidth` by `maxHeight`. Pixels match `decodeImage`, a composite in Dart, and `scaleImage`, but they do not cross into Dart. The defaults keep the previous output.
+- C ABI 7: `telosnex_ffmpeg_transcode_options` has the new fields `scale_filter`, `flatten`, `background_argb` and `exact_size`. Update the web runtime files with the package.
+
 ## 1.2.0
 
 - `TelosnexFfmpeg.createOpusEncoder()` and `createOpusDecoder()` stream raw Opus voice packets on native and web. The encoder accepts 20 ms of 24 kHz mono PCM16. The decoder also supports packet loss concealment. Call `release()` on each stream when finished.

@@ -162,6 +162,11 @@ upscales. Explicit `passthroughIfUnchanged` preserves an existing JPEG or PNG
 when no transform is needed, avoiding generation loss and honoring the original
 metadata and animation bytes.
 
+`transcodeImage` scales with the area filter unless `filter` names another
+one. `backgroundColor` composites the pixels onto an opaque color before
+scaling, for a consumer that ignores alpha. `exactSize` scales to exactly
+`maxWidth` by `maxHeight`.
+
 Source images are capped at 100 million pixels and animated formats return
 their first frame unless explicit unchanged passthrough preserves the original
 file. Standalone `decodeImage` does not apply metadata orientation; fused

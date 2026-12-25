@@ -120,7 +120,8 @@ enum JpegChroma {
   final int wireValue;
 }
 
-/// The resampling filter of [TelosnexFfmpeg.scaleImage].
+/// The resampling filter of [TelosnexFfmpeg.scaleImage] and
+/// [TelosnexFfmpeg.transcodeImage].
 enum ScaleFilter {
   /// Averages the source pixels each output pixel covers. Good for large
   /// reductions; softer than [lanczos].
