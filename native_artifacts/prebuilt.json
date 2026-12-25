@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "sourceKey": "9927c6745cf502127e23396f6adf5474db7b2ccd3f65a47a87e0627d5c02c4e7",
-  "release": "https://github.com/Telosnex/telosnex_ffmpeg/releases/tag/native-9927c6745cf50212",
+  "sourceKey": "0f9abde697e3b5e736c2c8a7340a62f961ba535dbd1afb91a34216ae60ceba8b",
+  "release": "https://github.com/Telosnex/telosnex_ffmpeg/releases/tag/native-0f9abde697e3b5e7",
   "targets": {
     "android-arm": {
       "runner": "ubuntu22 20261213.390.1",
@@ -10,9 +10,9 @@
       "files": [
         {
           "name": "libtelosnex_ffmpeg.so",
-          "sha256": "fc81148929911f4a8392955d1cc8715b6781b87d44f607d3aa0e222dfaea3c73",
-          "url": "https://github.com/Telosnex/telosnex_ffmpeg/releases/download/native-9927c6745cf50212/android-arm-libtelosnex_ffmpeg.so.gz",
-          "downloadSha256": "680b4ecb6e0b0ec63a4ce7b832f2cc519af3c38d36bbed1037c5d84fcc449811",
+          "sha256": "faf33a575fa43b50474f996fbd7e583c74b176bfa3a0d614fe6777a26b0fb4a4",
+          "url": "https://github.com/Telosnex/telosnex_ffmpeg/releases/download/native-0f9abde697e3b5e7/android-arm-libtelosnex_ffmpeg.so.gz",
+          "downloadSha256": "78ab4bb0c378998dcfe5db60592043f27888ae358738069d32cb12c14f219bf6",
           "delivery": "bundle",
           "asset": "telosnex_ffmpeg_bindings_generated.dart"
         }
@@ -25,9 +25,9 @@
       "files": [
         {
           "name": "libtelosnex_ffmpeg.so",
-          "sha256": "0855d7ca2f8c81eb196e13c5101c3274309ec5793ab90383e039a836080b46ea",
-          "url": "https://github.com/Telosnex/telosnex_ffmpeg/releases/download/native-9927c6745cf50212/android-arm64-libtelosnex_ffmpeg.so.gz",
-          "downloadSha256": "13d0a6f61649b00a247218f82beab93382c0dfce410a87da7a11aa4cd9e13317",
+          "sha256": "a6a6f74cc9c7d7cf7be2e81bbe614ca98d864cb776121f55f19cbafba53abc23",
+          "url": "https://github.com/Telosnex/telosnex_ffmpeg/releases/download/native-0f9abde697e3b5e7/android-arm64-libtelosnex_ffmpeg.so.gz",
+          "downloadSha256": "b3092146139a17b35adaac71bec7290312e6e0fca6ce6630b3e6f7b74a20c6c6",
           "delivery": "bundle",
           "asset": "telosnex_ffmpeg_bindings_generated.dart"
         }
@@ -40,9 +40,9 @@
       "files": [
         {
           "name": "libtelosnex_ffmpeg.so",
-          "sha256": "044a2fbd98fb1009bd1e1cf7ea9f6dff203e380c62e6cf63171a9d4d424607be",
-          "url": "https://github.com/Telosnex/telosnex_ffmpeg/releases/download/native-9927c6745cf50212/android-x64-libtelosnex_ffmpeg.so.gz",
-          "downloadSha256": "1ef4eec71b887ec7522826bc0651cc172352378d5ccf38a2157d28a14d5eb845",
+          "sha256": "b9211c3d706acd4d2b8216f71768e9c83b6c5ced2e402191e9d3d62d35bda742",
+          "url": "https://github.com/Telosnex/telosnex_ffmpeg/releases/download/native-0f9abde697e3b5e7/android-x64-libtelosnex_ffmpeg.so.gz",
+          "downloadSha256": "99ff43d12819a3ccb99abb1783f50b22b60ceec8f399ec736c100a9dc6c32044",
           "delivery": "bundle",
           "asset": "telosnex_ffmpeg_bindings_generated.dart"
         }
@@ -55,9 +55,9 @@
       "files": [
         {
           "name": "libtelosnex_ffmpeg.dylib",
-          "sha256": "0df210250f9d544262be00ca71451580fd3fc9b099760a33f3e86dbbf24bd8f7",
-          "url": "https://github.com/Telosnex/telosnex_ffmpeg/releases/download/native-9927c6745cf50212/ios-arm64-iphoneos-libtelosnex_ffmpeg.dylib.gz",
-          "downloadSha256": "41c6c632c750476122b4849e41690a30b9a898f286e4e2ff1d34fc56574cf461",
+          "sha256": "1e2adcbdbd79b66a6843a08841acd22d236ada3a2cb424d3758dc9626904ae87",
+          "url": "https://github.com/Telosnex/telosnex_ffmpeg/releases/download/native-0f9abde697e3b5e7/ios-arm64-iphoneos-libtelosnex_ffmpeg.dylib.gz",
+          "downloadSha256": "17f027eb0c6638b2901e00507e83ac899cca2f064f3ca4db8c9704849a76990e",
           "delivery": "bundle",
           "asset": "telosnex_ffmpeg_bindings_generated.dart"
         }
@@ -70,9 +70,9 @@
       "files": [
         {
           "name": "libtelosnex_ffmpeg.dylib",
-          "sha256": "d8be81c47e22058200e51dfe004db46159263f4b656bf34247e5c93e6ec81624",
-          "url": "https://github.com/Telosnex/telosnex_ffmpeg/releases/download/native-9927c6745cf50212/ios-arm64-iphonesimulator-libtelosnex_ffmpeg.dylib.gz",
-          "downloadSha256": "8fc41e4eceac9ca11fa4ad8d82f7c2db31b226a80b54404b41df0cec53d5693e",
+          "sha256": "235ccada902c7d0a45026f658f289caba6b1c80874961d32b739d9f1895144d3",
+          "url": "https://github.com/Telosnex/telosnex_ffmpeg/releases/download/native-0f9abde697e3b5e7/ios-arm64-iphonesimulator-libtelosnex_ffmpeg.dylib.gz",
+          "downloadSha256": "fceeb4eceb68f569dd65ef01992431ec69d4df947ced900f5ab8b454592b4830",
           "delivery": "bundle",
           "asset": "telosnex_ffmpeg_bindings_generated.dart"
         }
@@ -85,9 +85,9 @@
       "files": [
         {
           "name": "libtelosnex_ffmpeg.dylib",
-          "sha256": "20f9981578b70c80f89d57bc6117708ab55e857b51f2a2acfbfe47e27eaf6ccb",
-          "url": "https://github.com/Telosnex/telosnex_ffmpeg/releases/download/native-9927c6745cf50212/ios-x64-iphonesimulator-libtelosnex_ffmpeg.dylib.gz",
-          "downloadSha256": "c8795bb9e1032102297f365397a4376812cf480d9d19c833f67d3d6f0b1f695b",
+          "sha256": "41dbfda037bcd53f37fd6bfb2339f9f548b00bb8aa1200ff5c1df16945be620f",
+          "url": "https://github.com/Telosnex/telosnex_ffmpeg/releases/download/native-0f9abde697e3b5e7/ios-x64-iphonesimulator-libtelosnex_ffmpeg.dylib.gz",
+          "downloadSha256": "728dcd6c160ae1b68909b53e668a80dce3f74c79e48854068f3ed02e45311c5e",
           "delivery": "bundle",
           "asset": "telosnex_ffmpeg_bindings_generated.dart"
         }
@@ -99,9 +99,9 @@
       "files": [
         {
           "name": "libtelosnex_ffmpeg.so",
-          "sha256": "3927ad4bb9a41d020291db5b8caf2fa0aa55750191b332549c3f07f08b078dda",
-          "url": "https://github.com/Telosnex/telosnex_ffmpeg/releases/download/native-9927c6745cf50212/linux-arm64-libtelosnex_ffmpeg.so.gz",
-          "downloadSha256": "6fc1db3cdec758ec9d15dc59ed820426f1507f3e2e86ed111e3f0cbcc689ac17",
+          "sha256": "48d562b909bd06bac79c97a4e4f2cae44da392181e7800d81c7e63f3a4fabb6a",
+          "url": "https://github.com/Telosnex/telosnex_ffmpeg/releases/download/native-0f9abde697e3b5e7/linux-arm64-libtelosnex_ffmpeg.so.gz",
+          "downloadSha256": "9ffb82571442e1338ee49bb26805f29b5c0d3bd7f48b645eab10c2c23bdeabb5",
           "delivery": "bundle",
           "asset": "telosnex_ffmpeg_bindings_generated.dart"
         }
@@ -113,9 +113,9 @@
       "files": [
         {
           "name": "libtelosnex_ffmpeg.so",
-          "sha256": "02df6b0d7345d3de17acd2aa191de7e97780e7df3418d314d3a04a93aef9cfb0",
-          "url": "https://github.com/Telosnex/telosnex_ffmpeg/releases/download/native-9927c6745cf50212/linux-x64-libtelosnex_ffmpeg.so.gz",
-          "downloadSha256": "0728ee8d097108ce66b55b34bc93c9cd10c07eef9e7c0809c8446cd60138cd5e",
+          "sha256": "d6111c9855b9beae07036e3f8459acbba305807370db93c974eb00d269112c1a",
+          "url": "https://github.com/Telosnex/telosnex_ffmpeg/releases/download/native-0f9abde697e3b5e7/linux-x64-libtelosnex_ffmpeg.so.gz",
+          "downloadSha256": "749cf78f69c90c5f21e4808fa5557862689ce63974206c06a99c1ab408fbcb74",
           "delivery": "bundle",
           "asset": "telosnex_ffmpeg_bindings_generated.dart"
         }
@@ -128,9 +128,9 @@
       "files": [
         {
           "name": "libtelosnex_ffmpeg.dylib",
-          "sha256": "de1c9b0fd37536a51abea0b66746ad629ffd9be114be3fb0d434bb728726a47b",
-          "url": "https://github.com/Telosnex/telosnex_ffmpeg/releases/download/native-9927c6745cf50212/macos-arm64-libtelosnex_ffmpeg.dylib.gz",
-          "downloadSha256": "d0e701c1d2f5b2d28e3ec67259759f994344641475cc625ef28aeb8cc29b7f33",
+          "sha256": "4f028b101dab525995696920511eaf47c7bd9221417d31f78323ce6c20bc2a05",
+          "url": "https://github.com/Telosnex/telosnex_ffmpeg/releases/download/native-0f9abde697e3b5e7/macos-arm64-libtelosnex_ffmpeg.dylib.gz",
+          "downloadSha256": "892572c363c43499e60e7feff0eae0cba3933ee24fa283f8344006b40c6e6648",
           "delivery": "bundle",
           "asset": "telosnex_ffmpeg_bindings_generated.dart"
         }
@@ -143,9 +143,9 @@
       "files": [
         {
           "name": "libtelosnex_ffmpeg.dylib",
-          "sha256": "07a744bcd1c9c7c0d4fab8fe78323cfb9dc170a282118283fc7a004e5d5f2b3e",
-          "url": "https://github.com/Telosnex/telosnex_ffmpeg/releases/download/native-9927c6745cf50212/macos-x64-libtelosnex_ffmpeg.dylib.gz",
-          "downloadSha256": "9740d0a2ce7826fc765cf14ffb4036c2ae397b71a65af814a4609d62dc011665",
+          "sha256": "37f2939fa2be7f93fee4d42fb7e69727b6d62ef242d070fed6f6b44fbbe1b6a0",
+          "url": "https://github.com/Telosnex/telosnex_ffmpeg/releases/download/native-0f9abde697e3b5e7/macos-x64-libtelosnex_ffmpeg.dylib.gz",
+          "downloadSha256": "e4a30ccd0579af6debc56b6d84e8ddeda0b874459241ad582dce029db8638827",
           "delivery": "bundle",
           "asset": "telosnex_ffmpeg_bindings_generated.dart"
         }
@@ -157,9 +157,9 @@
       "files": [
         {
           "name": "telosnex_ffmpeg.dll",
-          "sha256": "9a63d40589893800f5b9c930652abd08a8f13b2f13804b5015a41091f126d0db",
-          "url": "https://github.com/Telosnex/telosnex_ffmpeg/releases/download/native-9927c6745cf50212/windows-arm64-telosnex_ffmpeg.dll.gz",
-          "downloadSha256": "0826684ae00d83fdc7bee50d28a7c05538050a24850f65839919398810ee5715",
+          "sha256": "305a91304d4c63b631e7cf329f15e19706ab96074a6435590c3141e0466ea08c",
+          "url": "https://github.com/Telosnex/telosnex_ffmpeg/releases/download/native-0f9abde697e3b5e7/windows-arm64-telosnex_ffmpeg.dll.gz",
+          "downloadSha256": "421824ccc2eeaefd1608b0274aa48427a180e3c545f4a06fd7e3c489b27f2884",
           "delivery": "bundle",
           "asset": "telosnex_ffmpeg_bindings_generated.dart"
         }
@@ -171,9 +171,9 @@
       "files": [
         {
           "name": "telosnex_ffmpeg.dll",
-          "sha256": "2d0b720af47ea2940964a9d2a96113979958f62edd6bff2dec293147923fc220",
-          "url": "https://github.com/Telosnex/telosnex_ffmpeg/releases/download/native-9927c6745cf50212/windows-x64-telosnex_ffmpeg.dll.gz",
-          "downloadSha256": "4d2c41335aefc442d0fe4b0cfdfe699c282cf7a67edf9e6c52174e9c38d09de5",
+          "sha256": "e06ba390876c8ee1a0ff32e76510e7bf1a149e948f7552d8e5c4bc42e0088aea",
+          "url": "https://github.com/Telosnex/telosnex_ffmpeg/releases/download/native-0f9abde697e3b5e7/windows-x64-telosnex_ffmpeg.dll.gz",
+          "downloadSha256": "6a0afd52e3d1370c27170c41235c00f1dea9a71e92404ea2c743205f1c38561c",
           "delivery": "bundle",
           "asset": "telosnex_ffmpeg_bindings_generated.dart"
         }

@@ -22,7 +22,7 @@ void main() {
   test('loads the Wasm worker and reports capabilities', () async {
     final capabilities = await TelosnexFfmpeg.capabilities;
     expect(capabilities.runtime, FfmpegRuntime.webAssembly);
-    expect(capabilities.abiVersion, 7);
+    expect(capabilities.abiVersion, 8);
     expect(capabilities.canDecodeImage, isTrue);
     expect(capabilities.canEncodeJpeg, isTrue);
     expect(capabilities.canEncodePng, isTrue);

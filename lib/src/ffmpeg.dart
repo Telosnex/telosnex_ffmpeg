@@ -402,6 +402,35 @@ abstract final class TelosnexFfmpeg {
     return AudioDecoder._(decoder, sampleRate, channels);
   }
 
+  /// Opens an MP3 file to read PCM from any position, for a player.
+  ///
+  /// The file stays compressed in memory. A read costs the same at any
+  /// position and returns the same samples as a decode from the start, except
+  /// near a corrupt part of the file.
+  ///
+  /// The PCM has the source's rate and channels unless [sampleRate] or
+  /// [channels] is given. In a browser, these decoders share a Worker outside
+  /// the pool and take no slot of [TelosnexFfmpegWeb.workerCount].
+  ///
+  /// Throws [FfmpegException] with status -5 for audio that is not an MP3
+  /// file.
+  static Future<SeekableAudioDecoder> openSeekableAudio(
+    Uint8List bytes, {
+    int? sampleRate,
+    int? channels,
+  }) async {
+    _validateEncodedBytes(bytes);
+    _validateAudioFormat(sampleRate ?? 48000, channels ?? 2);
+    final snapshot = platform.snapshotBytes(bytes);
+    return SeekableAudioDecoder._(
+      await platform.openSeekableAudio(
+        snapshot,
+        sampleRate ?? 0,
+        channels ?? 0,
+      ),
+    );
+  }
+
   static void _validateAudioFormat(int sampleRate, int channels) {
     if (sampleRate < 8000 || sampleRate > 192000) {
       throw ArgumentError.value(
@@ -501,6 +530,71 @@ final class AudioDecoder {
       _ended = true;
       return null;
     });
+  }
+
+  /// Frees the decoder after the calls that are running. Safe to call more
+  /// than once.
+  Future<void> release() {
+    if (_released) return _last;
+    _released = true;
+    return _serial(() async {
+      _finalizer.detach(this);
+      _backend.release();
+    });
+  }
+
+  Future<T> _serial<T>(Future<T> Function() call) {
+    final result = _last.then((_) => call());
+    _last = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+}
+
+/// A decoder from [TelosnexFfmpeg.openSeekableAudio] that reads PCM from any
+/// position.
+///
+/// Calls run one at a time, in the order they are made. Call [release] when
+/// done.
+final class SeekableAudioDecoder {
+  SeekableAudioDecoder._(this._backend)
+    : codec = AudioCodec.fromWireValue(_backend.codec),
+      sampleRate = _backend.sampleRate,
+      channels = _backend.channels,
+      frames = _backend.frames {
+    _finalizer.attach(this, _backend, detach: this);
+  }
+
+  static final _finalizer = Finalizer<SeekableAudioBackend>(
+    (backend) => backend.release(),
+  );
+
+  final SeekableAudioBackend _backend;
+  Future<void> _last = Future.value();
+  bool _released = false;
+
+  /// Codec of the source stream.
+  final AudioCodec codec;
+
+  /// The PCM rate.
+  final int sampleRate;
+
+  /// The PCM channels.
+  final int channels;
+
+  /// The exact length of the PCM, in frames (samples per channel).
+  final int frames;
+
+  Duration get duration =>
+      Duration(microseconds: frames * 1000000 ~/ sampleRate);
+
+  /// Reads [count] frames from [frame]: fewer only at the end.
+  Future<PcmAudio> read(int frame, int count) {
+    if (_released) throw StateError('The audio decoder is released');
+    RangeError.checkValueInInterval(frame, 0, frames, 'frame');
+    if (count < 1 || count * channels * 2 > 0xffffffff) {
+      throw ArgumentError.value(count, 'count');
+    }
+    return _serial(() => _backend.read(frame, count));
   }
 
   /// Frees the decoder after the calls that are running. Safe to call more

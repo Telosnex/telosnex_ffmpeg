@@ -1,3 +1,8 @@
+## 1.4.0
+
+- `TelosnexFfmpeg.openSeekableAudio` opens an MP3 file and reads PCM from any position, for a player. The file stays compressed in memory. A read returns the same samples as a decode from the start. In a browser, these decoders share one Worker outside the pool.
+- C ABI 8: `telosnex_ffmpeg_audio_decoder_open_seekable`, `telosnex_ffmpeg_audio_decoder_seek` and `telosnex_ffmpeg_seekable_info`. Update the web runtime files with the package.
+
 ## 1.3.0
 
 - `TelosnexFfmpeg.transcodeImage` takes a `filter` for its scaling and a `backgroundColor` to composite the pixels onto before scaling. `exactSize` scales to exactly `maxWidth` by `maxHeight`. Pixels match `decodeImage`, a composite in Dart, and `scaleImage`, but they do not cross into Dart. The defaults keep the previous output.

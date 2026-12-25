@@ -256,6 +256,43 @@ external int telosnex_ffmpeg_audio_decoder_open_file(
   ffi.Pointer<telosnex_ffmpeg_audio_stream_info> info,
 );
 
+/// Like telosnex_ffmpeg_audio_decoder_open, for a decoder that can seek. It
+/// reads every packet header once to find the exact length. Only MP3 files
+/// (codec MP3 in its own container) are supported; others return
+/// TELOSNEX_FFMPEG_ERROR_UNSUPPORTED. A zero sample_rate or channels keeps the
+/// source's. Unlike other decoders, it fills a corrupt packet with silence,
+/// so a frame number always means the same audio.
+@ffi.Native<
+  ffi.Int32 Function(
+    ffi.Pointer<ffi.Uint8>,
+    ffi.Uint32,
+    ffi.Uint32,
+    ffi.Uint32,
+    ffi.Pointer<ffi.Pointer<telosnex_ffmpeg_audio_decoder>>,
+    ffi.Pointer<telosnex_ffmpeg_seekable_info>,
+  )
+>()
+external int telosnex_ffmpeg_audio_decoder_open_seekable(
+  ffi.Pointer<ffi.Uint8> input,
+  int input_length,
+  int sample_rate,
+  int channels,
+  ffi.Pointer<ffi.Pointer<telosnex_ffmpeg_audio_decoder>> decoder,
+  ffi.Pointer<telosnex_ffmpeg_seekable_info> info,
+);
+
+/// Moves a decoder of telosnex_ffmpeg_audio_decoder_open_seekable, so that the
+/// next read starts at output frame `frame` (at most info->frames). The read
+/// returns the same samples as a decode from the start, except near a corrupt
+/// part of the file.
+@ffi.Native<
+  ffi.Int32 Function(ffi.Pointer<telosnex_ffmpeg_audio_decoder>, ffi.Uint32)
+>()
+external int telosnex_ffmpeg_audio_decoder_seek(
+  ffi.Pointer<telosnex_ffmpeg_audio_decoder> decoder,
+  int frame,
+);
+
 /// Decodes the next max_frames frames (max_frames * channels * 2 bytes, at
 /// most 4 GiB) into output, which telosnex_ffmpeg_audio_release frees. Every
 /// piece is max_frames frames except the last; after it, a read returns
@@ -712,6 +749,22 @@ final class telosnex_ffmpeg_audio_stream_info extends ffi.Struct {
   external int duration_ms;
 }
 
+/// What telosnex_ffmpeg_audio_decoder_open_seekable returns. frames is the
+/// exact length of the output. sample_rate and channels are the output's.
+final class telosnex_ffmpeg_seekable_info extends ffi.Struct {
+  @ffi.Uint32()
+  external int codec;
+
+  @ffi.Uint32()
+  external int sample_rate;
+
+  @ffi.Uint32()
+  external int channels;
+
+  @ffi.Uint32()
+  external int frames;
+}
+
 final class telosnex_ffmpeg_encoded_image extends ffi.Struct {
   external ffi.Pointer<ffi.Uint8> data;
 
@@ -730,4 +783,4 @@ final class telosnex_ffmpeg_encoded_image extends ffi.Struct {
 
 final class telosnex_ffmpeg_opus extends ffi.Opaque {}
 
-const int TELOSNEX_FFMPEG_ABI_VERSION = 7;
+const int TELOSNEX_FFMPEG_ABI_VERSION = 8;

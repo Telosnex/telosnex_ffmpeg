@@ -47,6 +47,8 @@ const _exportedFunctions = [
   '_telosnex_ffmpeg_decode_audio_pcm16',
   '_telosnex_ffmpeg_audio_release',
   '_telosnex_ffmpeg_audio_decoder_open',
+  '_telosnex_ffmpeg_audio_decoder_open_seekable',
+  '_telosnex_ffmpeg_audio_decoder_seek',
   '_telosnex_ffmpeg_audio_decoder_read',
   '_telosnex_ffmpeg_audio_decoder_release',
   '_telosnex_ffmpeg_image_release',

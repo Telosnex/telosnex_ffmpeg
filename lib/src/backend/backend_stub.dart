@@ -11,6 +11,12 @@ Future<AudioDecoderBackend> openAudioFile(
   int channels,
 ) => throw UnsupportedError('File paths require a native platform');
 
+Future<SeekableAudioBackend> openSeekableAudio(
+  Uint8List encoded,
+  int sampleRate,
+  int channels,
+) => throw const FfmpegException(-5, 'Unsupported platform');
+
 Future<FfmpegBackend> loadBackend() async => const _UnsupportedBackend();
 
 final class _UnsupportedBackend implements FfmpegBackend {

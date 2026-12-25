@@ -16,7 +16,7 @@ extern "C" {
 
 // Increment only when the C ABI changes incompatibly. Dart rejects a native or
 // Wasm module with a different version before making any other calls.
-#define TELOSNEX_FFMPEG_ABI_VERSION 7u
+#define TELOSNEX_FFMPEG_ABI_VERSION 8u
 
 typedef enum telosnex_ffmpeg_status {
   TELOSNEX_FFMPEG_OK = 0,
@@ -188,6 +188,15 @@ typedef struct telosnex_ffmpeg_audio_stream_info {
   uint32_t duration_ms;
 } telosnex_ffmpeg_audio_stream_info;
 
+// What telosnex_ffmpeg_audio_decoder_open_seekable returns. frames is the
+// exact length of the output. sample_rate and channels are the output's.
+typedef struct telosnex_ffmpeg_seekable_info {
+  uint32_t codec;
+  uint32_t sample_rate;
+  uint32_t channels;
+  uint32_t frames;
+} telosnex_ffmpeg_seekable_info;
+
 typedef struct telosnex_ffmpeg_encoded_image {
   uint8_t *data;
   uint32_t length;
@@ -329,6 +338,28 @@ TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_audio_decoder_open_file(
     uint32_t channels,
     telosnex_ffmpeg_audio_decoder **decoder,
     telosnex_ffmpeg_audio_stream_info *info);
+
+// Like telosnex_ffmpeg_audio_decoder_open, for a decoder that can seek. It
+// reads every packet header once to find the exact length. Only MP3 files
+// (codec MP3 in its own container) are supported; others return
+// TELOSNEX_FFMPEG_ERROR_UNSUPPORTED. A zero sample_rate or channels keeps the
+// source's. Unlike other decoders, it fills a corrupt packet with silence,
+// so a frame number always means the same audio.
+TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_audio_decoder_open_seekable(
+    const uint8_t *input,
+    uint32_t input_length,
+    uint32_t sample_rate,
+    uint32_t channels,
+    telosnex_ffmpeg_audio_decoder **decoder,
+    telosnex_ffmpeg_seekable_info *info);
+
+// Moves a decoder of telosnex_ffmpeg_audio_decoder_open_seekable, so that the
+// next read starts at output frame `frame` (at most info->frames). The read
+// returns the same samples as a decode from the start, except near a corrupt
+// part of the file.
+TELOSNEX_FFMPEG_EXPORT int32_t telosnex_ffmpeg_audio_decoder_seek(
+    telosnex_ffmpeg_audio_decoder *decoder,
+    uint32_t frame);
 
 // Decodes the next max_frames frames (max_frames * channels * 2 bytes, at
 // most 4 GiB) into output, which telosnex_ffmpeg_audio_release frees. Every
