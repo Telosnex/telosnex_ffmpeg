@@ -125,6 +125,84 @@ static void check_audio_pieces(const uint8_t *input, uint32_t length,
   free(joined);
 }
 
+// A seekable decoder reads the same samples after a seek as from the start.
+// In a corrupt file (exact = 0) they can differ near the damage: a decode from
+// the start brings other state to it. The length is still exact.
+static void check_seekable(const uint8_t *input, uint32_t length,
+                           uint32_t rate, uint32_t channels, int exact,
+                           uint32_t *state) {
+  telosnex_ffmpeg_audio_decoder *decoder = NULL;
+  telosnex_ffmpeg_seekable_info info;
+  memset(&info, 0xa5, sizeof(info));
+  const int32_t status = telosnex_ffmpeg_audio_decoder_open_seekable(
+      input, length, rate, channels, &decoder, &info);
+  CHECK(known_audio_status(status));
+  CHECK((status == TELOSNEX_FFMPEG_OK) == (decoder != NULL));
+  if (status != TELOSNEX_FFMPEG_OK) return;
+  CHECK(info.frames > 0 && (info.channels == 1 || info.channels == 2));
+  const uint32_t frame_bytes = info.channels * 2;
+  telosnex_ffmpeg_audio whole;
+  CHECK(telosnex_ffmpeg_audio_decoder_read(decoder, info.frames, &whole) ==
+        TELOSNEX_FFMPEG_OK);
+  CHECK(whole.length == info.frames * frame_bytes);
+  for (int i = 0; i < 12; i++) {
+    const uint32_t frame = i == 0 ? info.frames
+                                  : fuzz_next(state) % info.frames;
+    telosnex_ffmpeg_audio piece;
+    CHECK(telosnex_ffmpeg_audio_decoder_seek(decoder, frame) ==
+          TELOSNEX_FFMPEG_OK);
+    CHECK(telosnex_ffmpeg_audio_decoder_read(decoder, 3000, &piece) ==
+          TELOSNEX_FFMPEG_OK);
+    const uint32_t rest = info.frames - frame;
+    CHECK(piece.length == (rest < 3000 ? rest : 3000) * frame_bytes);
+    CHECK(!exact || piece.length == 0 ||
+          memcmp(piece.data, whole.data + (size_t)frame * frame_bytes,
+                 piece.length) == 0);
+    telosnex_ffmpeg_audio_release(&piece);
+  }
+  CHECK(telosnex_ffmpeg_audio_decoder_seek(decoder, info.frames + 1) ==
+        TELOSNEX_FFMPEG_ERROR_INVALID_ARGUMENT);
+  telosnex_ffmpeg_audio_release(&whole);
+  telosnex_ffmpeg_audio_decoder_release(decoder);
+}
+
+// With TELOSNEX_FFMPEG_TEST_MP3: seeks in that file and in corrupt copies.
+static void check_seekable_mp3(int mutation_cases) {
+  const char *path = getenv("TELOSNEX_FFMPEG_TEST_MP3");
+  if (path == NULL) return;
+  FILE *file = fopen(path, "rb");
+  CHECK(file != NULL);
+  fseek(file, 0, SEEK_END);
+  const uint32_t length = (uint32_t)ftell(file);
+  rewind(file);
+  uint8_t *mp3 = (uint8_t *)malloc(length);
+  uint8_t *copy = (uint8_t *)malloc(length);
+  CHECK(mp3 != NULL && copy != NULL);
+  CHECK(fread(mp3, 1, length, file) == length);
+  fclose(file);
+  uint32_t state = 0x5eed;
+  check_seekable(mp3, length, 0, 0, 1, &state);
+  check_seekable(mp3, length, 48000, 2, 1, &state);
+  check_seekable(mp3, length, 16000, 1, 1, &state);
+  for (int i = 0; i < mutation_cases; i++) {
+    memcpy(copy, mp3, length);
+    const uint32_t mutations = 1 + fuzz_next(&state) % 64;
+    for (uint32_t k = 0; k < mutations; k++) {
+      copy[fuzz_next(&state) % length] ^= (uint8_t)(1 + fuzz_next(&state) % 255);
+    }
+    // An exact heap copy, so a sanitizer sees a read past the input.
+    const uint32_t cut = i % 3 == 0 ? 1 + fuzz_next(&state) % length : length;
+    uint8_t *trimmed = (uint8_t *)malloc(cut);
+    CHECK(trimmed != NULL);
+    memcpy(trimmed, copy, cut);
+    check_seekable(trimmed, cut, i % 2 == 0 ? 0 : 48000, 0, 0, &state);
+    free(trimmed);
+  }
+  printf("  seekable MP3: %d corrupt copies\n", mutation_cases);
+  free(copy);
+  free(mp3);
+}
+
 static void check_audio(int mutation_cases) {
   uint32_t wav_length;
   uint8_t *wav = make_wav(1, &wav_length);
@@ -560,6 +638,7 @@ int main(int argc, char **argv) {
   check_buffer_zero(&jpeg);
   check_buffer_zero(&png);
   check_audio(mutation_cases);
+  check_seekable_mp3(mutation_cases);
   printf("  positive PNG/JPEG/probe/decode/transcode ownership checks\n");
   printf("  audio: WAV and AAC-LC decode, %d malformed cases\n", mutation_cases);
   printf("  malformed boundary corpus: %d deterministic cases\n",

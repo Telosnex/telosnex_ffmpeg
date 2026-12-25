@@ -546,9 +546,117 @@ _OpenedAudioDecoder _openAudioDecoderOnHelperIsolate(
   }
 }
 
-PcmAudio _readAudioOnHelperIsolate(int decoder, int maxFrames) {
+Future<SeekableAudioBackend> openSeekableAudio(
+  Uint8List encoded,
+  int sampleRate,
+  int channels,
+) async {
+  // The decoder reads the input until it is released.
+  final input = calloc<Uint8>(encoded.length);
+  input.asTypedList(encoded.length).setAll(0, encoded);
+  final address = input.address;
+  final length = encoded.length;
+  try {
+    final opened = await Isolate.run(
+      () => _openSeekableOnHelperIsolate(address, length, sampleRate, channels),
+    );
+    return _NativeSeekableAudio(input, opened);
+  } on Object {
+    calloc.free(input);
+    rethrow;
+  }
+}
+
+typedef _OpenedSeekable = ({
+  int decoder,
+  int codec,
+  int sampleRate,
+  int channels,
+  int frames,
+});
+
+_OpenedSeekable _openSeekableOnHelperIsolate(
+  int input,
+  int inputLength,
+  int sampleRate,
+  int channels,
+) {
+  final decoder = calloc<Pointer<native.telosnex_ffmpeg_audio_decoder>>();
+  final info = calloc<native.telosnex_ffmpeg_seekable_info>();
+  try {
+    _throwForStatus(
+      native.telosnex_ffmpeg_audio_decoder_open_seekable(
+        Pointer.fromAddress(input),
+        inputLength,
+        sampleRate,
+        channels,
+        decoder,
+        info,
+      ),
+    );
+    return (
+      decoder: decoder.value.address,
+      codec: info.ref.codec,
+      sampleRate: info.ref.sample_rate,
+      channels: info.ref.channels,
+      frames: info.ref.frames,
+    );
+  } finally {
+    calloc.free(info);
+    calloc.free(decoder);
+  }
+}
+
+final class _NativeSeekableAudio implements SeekableAudioBackend {
+  _NativeSeekableAudio(this._input, _OpenedSeekable opened)
+    : _decoder = opened.decoder,
+      codec = opened.codec,
+      sampleRate = opened.sampleRate,
+      channels = opened.channels,
+      frames = opened.frames;
+
+  final Pointer<Uint8> _input;
+  final int _decoder;
+  bool _released = false;
+
+  @override
+  final int codec;
+  @override
+  final int sampleRate;
+  @override
+  final int channels;
+  @override
+  final int frames;
+
+  @override
+  Future<PcmAudio> read(int frame, int maxFrames) {
+    if (_released) throw StateError('The audio decoder is released');
+    final decoder = _decoder;
+    return Isolate.run(
+      () => _readAudioOnHelperIsolate(decoder, maxFrames, seekTo: frame),
+    );
+  }
+
+  @override
+  void release() {
+    if (_released) return;
+    _released = true;
+    native.telosnex_ffmpeg_audio_decoder_release(Pointer.fromAddress(_decoder));
+    calloc.free(_input);
+  }
+}
+
+PcmAudio _readAudioOnHelperIsolate(int decoder, int maxFrames, {int? seekTo}) {
   final output = calloc<native.telosnex_ffmpeg_audio>();
   try {
+    if (seekTo != null) {
+      _throwForStatus(
+        native.telosnex_ffmpeg_audio_decoder_seek(
+          Pointer.fromAddress(decoder),
+          seekTo,
+        ),
+      );
+    }
     _throwForStatus(
       native.telosnex_ffmpeg_audio_decoder_read(
         Pointer.fromAddress(decoder),

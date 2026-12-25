@@ -12,7 +12,7 @@ export 'backend_stub.dart' show openAudioFile;
 
 /// Must match `TELOSNEX_FFMPEG_ABI_VERSION` in `src/telosnex_ffmpeg.h` and
 /// `ABI_VERSION` in `lib/web/telosnex_ffmpeg_loader.mjs`.
-const _abiVersion = 7;
+const _abiVersion = 8;
 
 /// Must match `TELOSNEX_FFMPEG_PIXEL_FORMAT_RGBA8888` in `src/telosnex_ffmpeg.h`.
 const _pixelFormatRgba8888 = 1;
@@ -881,6 +881,7 @@ extension type _WorkerRequest._(JSObject _) implements JSObject {
     int maxSeconds,
     int handle,
     int maxFrames,
+    int frame,
     _TranscodeOptions options,
   });
 }
@@ -956,6 +957,14 @@ extension type _AudioResult.wrap(JSObject _) implements JSObject {
   external int get sourceSampleRate;
   external int get sourceChannels;
   external bool get truncated;
+}
+
+extension type _OpenSeekableResult.wrap(JSObject _) implements JSObject {
+  external int get handle;
+  external int get codec;
+  external int get sampleRate;
+  external int get channels;
+  external int get frames;
 }
 
 extension type _OpenAudioResult.wrap(JSObject _) implements JSObject {
@@ -1100,6 +1109,90 @@ Future<OpusBackend> openOpus({required bool encode}) async {
     if (error is _WorkerFailure) throw error.error;
     rethrow;
   }
+}
+
+// A player keeps its decoder open as long as the clip. A Worker of its own
+// keeps it from taking a decoder slot of the pool.
+Future<SeekableAudioBackend> openSeekableAudio(
+  Uint8List encoded,
+  int sampleRate,
+  int channels,
+) async {
+  final url = resolveWorkerUrl(_documentBaseUri, TelosnexFfmpegWeb.workerUri);
+  final worker = _WebWorkerBackend(url.toString());
+  try {
+    await worker.initialize();
+    final buffer = _transferableBuffer(encoded);
+    final result = _OpenSeekableResult.wrap(
+      await worker._request(
+        (id) => _WorkerRequest(
+          id: id,
+          operation: 'openSeekableAudio',
+          encoded: buffer,
+          sampleRate: sampleRate,
+          channels: channels,
+        ),
+        transfer: buffer,
+      ),
+    );
+    return _WebSeekableAudio(worker, result);
+  } catch (error) {
+    worker.terminate();
+    if (error is _WorkerFailure) throw error.error;
+    rethrow;
+  }
+}
+
+final class _WebSeekableAudio implements SeekableAudioBackend {
+  _WebSeekableAudio(this._worker, _OpenSeekableResult opened)
+    : _handle = opened.handle,
+      codec = opened.codec,
+      sampleRate = opened.sampleRate,
+      channels = opened.channels,
+      frames = opened.frames;
+
+  final _WebWorkerBackend _worker;
+  final int _handle;
+
+  @override
+  final int codec;
+  @override
+  final int sampleRate;
+  @override
+  final int channels;
+  @override
+  final int frames;
+
+  @override
+  Future<PcmAudio> read(int frame, int maxFrames) async {
+    try {
+      final result = _AudioResult.wrap(
+        await _worker._request(
+          (id) => _WorkerRequest(
+            id: id,
+            operation: 'readAudio',
+            handle: _handle,
+            maxFrames: maxFrames,
+            frame: frame,
+          ),
+        ),
+      );
+      return PcmAudio(
+        bytes: result.bytes.toDart,
+        sampleRate: result.sampleRate,
+        channels: result.channels,
+        codec: AudioCodec.fromWireValue(result.codec),
+        sourceSampleRate: result.sourceSampleRate,
+        sourceChannels: result.sourceChannels,
+        truncated: false,
+      );
+    } on _WorkerFailure catch (failure) {
+      throw failure.error;
+    }
+  }
+
+  @override
+  void release() => _worker.terminate();
 }
 
 final class _WebOpus implements OpusBackend {

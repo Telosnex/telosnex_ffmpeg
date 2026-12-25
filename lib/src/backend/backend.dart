@@ -81,6 +81,21 @@ abstract interface class AudioDecoderBackend {
   void release();
 }
 
+/// One open decoder of `telosnex_ffmpeg_audio_decoder_open_seekable`. Calls
+/// do not overlap.
+abstract interface class SeekableAudioBackend {
+  int get codec;
+  int get sampleRate;
+  int get channels;
+  int get frames;
+
+  /// Seeks to [frame], then reads at most [maxFrames].
+  Future<PcmAudio> read(int frame, int maxFrames);
+
+  /// Frees the decoder and its input. Safe to call more than once.
+  void release();
+}
+
 /// One serialized stream of raw voice packets.
 abstract interface class OpusBackend {
   Future<Uint8List> process(Uint8List input);

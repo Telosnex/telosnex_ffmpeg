@@ -5,7 +5,12 @@
 library;
 
 export 'src/ffmpeg.dart'
-    show AudioDecoder, OpusEncoder, OpusDecoder, TelosnexFfmpeg;
+    show
+        AudioDecoder,
+        OpusDecoder,
+        OpusEncoder,
+        SeekableAudioDecoder,
+        TelosnexFfmpeg;
 export 'src/web_config.dart' show TelosnexFfmpegWeb;
 export 'src/models.dart'
     show

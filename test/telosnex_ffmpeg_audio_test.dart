@@ -442,4 +442,40 @@ void main() {
     expect(AudioCodec.fromWireValue(6), AudioCodec.alac);
     expect(AudioCodec.fromWireValue(99), AudioCodec.unknown);
   });
+
+  group('openSeekableAudio', () {
+    test('reads any part of an MP3 as a decode from the start does', () async {
+      final decoder = await TelosnexFfmpeg.openSeekableAudio(
+        _fixture('speech_mp3.mp3'),
+      );
+      addTearDown(decoder.release);
+      expect(decoder.codec, AudioCodec.mp3);
+      final frameBytes = decoder.channels * 2;
+      final whole = (await decoder.read(0, decoder.frames)).bytes;
+      expect(whole.length, decoder.frames * frameBytes);
+      final random = math.Random(1);
+      for (var i = 0; i < 20; i++) {
+        final frame = random.nextInt(decoder.frames);
+        final piece = (await decoder.read(frame, 4000)).bytes;
+        final end = math.min(frame + 4000, decoder.frames);
+        expect(
+          piece,
+          Uint8List.sublistView(whole, frame * frameBytes, end * frameBytes),
+        );
+      }
+      expect((await decoder.read(decoder.frames, 1)).bytes, isEmpty);
+    });
+
+    test('refuses other formats and use after release', () async {
+      await expectLater(
+        TelosnexFfmpeg.openSeekableAudio(_fixture('speech_flac_mono.flac')),
+        throwsA(isA<FfmpegException>().having((e) => e.status, 'status', -5)),
+      );
+      final decoder = await TelosnexFfmpeg.openSeekableAudio(
+        _fixture('speech_mp3.mp3'),
+      );
+      await decoder.release();
+      expect(() => decoder.read(0, 1), throwsStateError);
+    });
+  });
 }
