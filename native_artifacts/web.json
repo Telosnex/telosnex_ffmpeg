@@ -1,15 +1,15 @@
 {
   "schema": 1,
-  "sourceKey": "ef3aee1891798de8f09becb39d87a1429adc9a877d29fb2e113301b7366071f4",
-  "release": "https://github.com/Telosnex/telosnex_ffmpeg/releases/tag/native-ef3aee1891798de8",
+  "sourceKey": "9927c6745cf502127e23396f6adf5474db7b2ccd3f65a47a87e0627d5c02c4e7",
+  "release": "https://github.com/Telosnex/telosnex_ffmpeg/releases/tag/native-9927c6745cf50212",
   "runner": "ubuntu-24.04, emscripten/emsdk@sha256:67df07bc59f86685818fa801d340b54e576fe4276cfd3bcfc4da61d564217737",
   "toolchain": "Emscripten 5.0.0 (a7c5deabd7c88ba1c38ebe988112256775f944c6)",
-  "webVersion": "c38f5630a2e7e7e8",
+  "webVersion": "1e207ce4af80fefa",
   "files": [
     {
       "name": "telosnex_ffmpeg_loader.mjs",
-      "sha256": "063ddc8068f96032aac2aa848750b8c3f52df846ce023bdd7c07ea3bd14d153d",
-      "bytes": 14552,
+      "sha256": "52354fb1dbfdbb1fd8b6f6fae81efa2624f18ff70c3ce745af02f8de1752b8cb",
+      "bytes": 14702,
       "source": "lib/web/telosnex_ffmpeg_loader.mjs"
     },
     {
@@ -17,16 +17,16 @@
       "sha256": "9b8b3059629510fd3102b28c214e7f8d29ffc21e586c52d3d58f11d1d9ad9434",
       "bytes": 20226,
       "source": "release",
-      "url": "https://github.com/Telosnex/telosnex_ffmpeg/releases/download/native-ef3aee1891798de8/web-telosnex_ffmpeg_module.mjs.gz",
+      "url": "https://github.com/Telosnex/telosnex_ffmpeg/releases/download/native-9927c6745cf50212/web-telosnex_ffmpeg_module.mjs.gz",
       "downloadSha256": "ab5cd8936be99d345f6199caffe959c5936117f2ecf8714ddb2ef6f9c105782f"
     },
     {
       "name": "telosnex_ffmpeg_module.wasm",
-      "sha256": "7d933527074c1e7ee51d90ef30574935456e04dff650ee799c9f790e382d49fb",
-      "bytes": 3885887,
+      "sha256": "fc6f4a6a87693dcb38d464089951bc5c2a89b86eab4ea6294df537c3eba17f46",
+      "bytes": 3886356,
       "source": "release",
-      "url": "https://github.com/Telosnex/telosnex_ffmpeg/releases/download/native-ef3aee1891798de8/web-telosnex_ffmpeg_module.wasm.gz",
-      "downloadSha256": "9cf16358bde48e2636157f76c96dca1af772d5d4c7f93733fb6992c3035fb2cd"
+      "url": "https://github.com/Telosnex/telosnex_ffmpeg/releases/download/native-9927c6745cf50212/web-telosnex_ffmpeg_module.wasm.gz",
+      "downloadSha256": "ccb095b9378a95a5dff6e3112859bff96fd5622a327c097a32c5883495046533"
     },
     {
       "name": "telosnex_ffmpeg_worker.mjs",
